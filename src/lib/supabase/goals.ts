@@ -1,5 +1,27 @@
 import { createClient } from "./server";
 import type { Goal } from "../goals";
+import { addContribution, calculateSavings } from "../savings";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+async function readBalances(client: SupabaseClient, id?: string) {
+  const balances = new Map<string, bigint>();
+  let offset = 0;
+  // A RLS restringe o painel ao dono. Nos detalhes, restringimos também à meta.
+  while (true) {
+    let query = client.from("transactions")
+      .select("goal_id,amount_cents", { count: "exact" })
+      .order("id").range(offset, offset + 999);
+    if (id) query = query.eq("goal_id", id);
+    const { data, error, count } = await query;
+    if (error || count === null) throw new Error("Falha ao consultar aportes");
+    for (const { goal_id, amount_cents } of data) {
+      balances.set(goal_id, addContribution(balances.get(goal_id) ?? BigInt(0), amount_cents));
+    }
+    offset += data.length;
+    if (offset >= count) return balances;
+    if (!data.length) throw new Error("Consulta de aportes incompleta");
+  }
+}
 
 export async function authenticatedClient() {
   const client = await createClient();
@@ -17,7 +39,14 @@ export async function readGoals(id?: string) {
       .order("created_at", { ascending: false });
     if (id) query = query.eq("id", id);
     const { data, error } = await query.overrideTypes<Goal[], { merge: false }>();
-    return error ? null : data;
+    if (error) return null;
+    if (!data.length) return [];
+    const balances = await readBalances(client, id);
+    const now = new Date();
+    return data.map(goal => ({
+      ...goal,
+      savings: calculateSavings(goal, balances.get(goal.id), now),
+    }));
   } catch {
     return null;
   }

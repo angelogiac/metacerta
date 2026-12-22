@@ -57,7 +57,9 @@ Todas as FKs usam `ON DELETE CASCADE`. Excluir uma conta remove suas metas. Excl
 
 ## Dinheiro
 
-R$ 10,35 corresponde a 1035 centavos. Inteiros evitam arredondamentos de frações decimais em ponto flutuante. Cada campo aceita de 1 a 9.007.199.254.740.991 centavos, o máximo inteiro seguro do tipo Number. O saldo será a soma dos aportes, sem cópia na meta. A soma pode exceder o limite individual. Manter o resultado de SUM(bigint) como numeric no PostgreSQL e transportar totais grandes como texto antes de usar BigInt ou validar a faixa no JavaScript.
+R$ 10,35 corresponde a 1035 centavos. Cada campo aceita de 1 a 9.007.199.254.740.991 centavos, o máximo inteiro seguro do tipo Number. Em `src/lib/supabase/goals.ts`, o servidor consulta `goal_id` e `amount_cents` de transactions em páginas ordenadas por id, sob a mesma sessão e RLS das metas. O painel agrupa os aportes por meta em memória. Nos detalhes, a consulta filtra pelo UUID solicitado. Falhas na leitura impedem a estimativa para evitar tratar um saldo desconhecido como zero.
+
+Cada aporte é convertido para BigInt antes da soma. A soma pode exceder o limite individual. Só o restante e a parcela, limitados pelo objetivo, voltam para Number. O servidor recalcula a [estimativa mensal](../README.md#economia-mensal) a cada leitura, sem gravar saldo ou parcela na meta.
 
 ## Identidade e autorização
 
