@@ -1,3 +1,4 @@
+import { TransactionHistory } from "../../../components/goals/TransactionHistory";
 import { notFound } from "next/navigation";
 import { GoalCard } from "../../../components/goals/GoalCard";
 import { readGoals } from "../../../lib/supabase/goals";
@@ -6,17 +7,19 @@ import { ContributionForm } from "../../../components/goals/ContributionForm";
 
 export const metadata = { title: "Detalhes da meta" };
 
-export default async function GoalDetails({ params }: PageProps<"/metas/[id]">) {
+export default async function GoalDetails({ params, searchParams }: PageProps<"/metas/[id]">) {
   const { id } = await params;
   if (!isGoalId(id)) notFound();
   const goals = await readGoals(id);
   if (!goals) return <p role="alert">Não foi possível consultar a meta. Recarregue a página.</p>;
   if (!goals.length) notFound();
 
+  const { pagina } = await searchParams;
   return (
     <>
       <GoalCard goal={goals[0]} detail />
       <ContributionForm key={id} goalId={id} />
+      <TransactionHistory goalId={id} pageParam={pagina} />
     </>
   );
 }

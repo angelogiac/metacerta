@@ -118,3 +118,28 @@ node --env-file=.env.local tests/supabase.test.mjs --write
 O teste com escrita cria duas identidades fictícias com cookies separados, restaura a sessão e verifica operações permitidas e proibidas. Ele tenta remover as metas do primeiro usuário ao terminar. As contas anônimas permanecem no Auth. Confira em Authentication → Users e remova apenas as contas de teste identificadas com segurança no projeto isolado. Não use credenciais administrativas nos testes. Se CAPTCHA estiver ativo, o teste automatizado de escrita precisará de integração com o desafio.
 
 Referências oficiais do Supabase sobre [SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client), [login anônimo](https://supabase.com/docs/guides/auth/auth-anonymous) e [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+## Histórico de movimentações
+
+Em `/metas/[id]`, a página valida o UUID e só renderiza o histórico após encontrar a meta na sessão atual. O React reutiliza o cliente autenticado durante a requisição. A política RLS de `transactions` verifica a propriedade da meta vinculada por `goal_id → goals.id`. O filtro por UUID restringe a consulta a essa meta. A chave pública não concede privilégios administrativos.
+
+`readTransactions` busca id, descrição, valor em centavos e data da movimentação. A ordem decrescente usa primeiro `occurred_on` (dia informado, exibido sem conversão de fuso), depois `created_at` (instante do cadastro) e finalmente o UUID para desempatar. A contagem exata acompanha a mesma resposta. Cada página usa um intervalo inclusivo de dez linhas, por exemplo 10 a 19 em `?pagina=2`. Uma resposta incompleta ou com erro oferece nova tentativa. Uma página fora do intervalo oferece retorno ao início.
+
+Após a gravação, a Server Action existente revalida os detalhes e o painel. O saldo continua considerando todos os aportes. O histórico mantém a página atual e cada novo aporte aparece na página correspondente à sua data. Inserções entre consultas podem deslocar registros entre páginas.
+
+### Validação do histórico
+
+Com o Supabase configurado em `.env.local`, execute na raiz:
+
+```sh
+node --env-file=.env.local --test tests/*.test.mjs
+node --env-file=.env.local tests/supabase.test.mjs --write
+npm run lint
+npm run typecheck
+npm run build
+git diff --check
+```
+
+O teste com `--write` cria duas contas anônimas e limpa os registros financeiros de teste. As contas permanecem no Auth. O teste de histórico simula respostas da API para conferir paginação e falhas.
+
+Com `npm run dev`, abra uma meta vazia. Registre dois aportes no mesmo dia, um sem descrição, e outro com data anterior. Confira o saldo, o valor restante e a economia mensal antes de recarregar. Verifique a ordem após recarregar e navegue entre páginas ao ultrapassar dez registros. Repita em largura de celular e confira que outra sessão não vê a meta.

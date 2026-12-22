@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "./server";
 import type { Goal } from "../goals";
 import { addContribution, calculateSavings } from "../savings";
@@ -23,12 +24,12 @@ async function readBalances(client: SupabaseClient, id?: string) {
   }
 }
 
-export async function authenticatedClient() {
+export const authenticatedClient = cache(async () => {
   const client = await createClient();
   const { data, error } = await client.auth.getClaims();
   if (error) throw error;
   return data?.claims.sub ? client : null;
-}
+});
 
 export async function readGoals(id?: string) {
   try {
