@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, House, Plane, ShieldCheck, Target } from "lucide-react";
 import { formatAmount, categories as labels, type Goal } from "../../lib/goals";
-import { ProgressBar } from "../ui/ProgressBar";
+import type { Savings } from "../../lib/savings";
 
 const categories = {
   other: { Icon: Target, color: "bg-purple-100 text-purple-800" },
@@ -10,7 +10,15 @@ const categories = {
   home: { Icon: House, color: "bg-orange-100 text-orange-800" },
 };
 
-export function GoalCard({ goal, detail = false }: { goal: Goal; detail?: boolean }) {
+export function GoalCard({ goal, detail = false }: { goal: Goal & { savings: Savings }; detail?: boolean }) {
+  const { remaining, monthly, months, status } = goal.savings;
+  const term = {
+    completed: "Meta atingida!",
+    expired: "Prazo expirado",
+    today: "Vence hoje",
+    thisMonth: "Vence neste mês",
+    scheduled: months === 1 ? "1 mês" : `${months} meses`,
+  }[status];
   const category = Object.hasOwn(categories, goal.category) ? goal.category : "other";
   const { Icon, color } = categories[category];
   const Heading = detail ? "h1" : "h3";
@@ -32,14 +40,21 @@ export function GoalCard({ goal, detail = false }: { goal: Goal; detail?: boolea
           <p className="text-sm text-muted">Valor objetivo</p>
           <p className="text-xl font-semibold tracking-tight">R$ {formatAmount(goal.target_amount_cents)}</p>
         </div>
-        <span className="font-bold text-action">0%</span>
       </div>
-      <ProgressBar label={goal.name} value={0} />
-      <dl className="mt-6 space-y-3 border-t border-line pt-5 text-sm">
+      <div className={`rounded-xl p-4 ${monthly === null ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-action"}`}>
+        <p className="text-sm font-medium">
+          {monthly === null ? "Prazo expirado" : status === "today" ? "Necessário hoje" : "Economia mensal necessária"}
+        </p>
+        <p className="text-xl font-bold tracking-tight wrap-anywhere">
+          {monthly === null ? "Sem parcelas futuras" : `R$ ${formatAmount(monthly)}`}
+        </p>
+      </div>
+      <dl className="mt-5 space-y-3 border-t border-line pt-5 text-sm">
         {[
           ["Categoria", labels[category]],
-          ["Prazo", goal.deadline.split("-").reverse().join("/")],
-          ["Economia mensal", "Em breve"],
+          ["Valor restante", `R$ ${formatAmount(remaining)}`],
+          ["Data limite", goal.deadline.split("-").reverse().join("/")],
+          ["Prazo restante", term],
         ].map(([label, value]) => (
           <div key={label} className="flex flex-wrap justify-between gap-x-2">
             <dt className="text-muted">{label}</dt>

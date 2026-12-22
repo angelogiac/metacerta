@@ -1,6 +1,18 @@
 # MetaCerta
 
-Aplicação web para acompanhamento de metas financeiras. Cadastre uma meta em `/metas/nova` e consulte suas metas em `/dashboard`. Use o mesmo navegador e preserve os cookies para manter o acesso anônimo. O progresso começa em zero. Aportes e cálculos ainda estão indisponíveis.
+Aplicação web para acompanhamento de metas financeiras. Cadastre uma meta em `/metas/nova` e consulte suas metas em `/dashboard`. Use o mesmo navegador e preserve os cookies para manter o acesso anônimo. A estimativa mensal considera os aportes existentes. A interface de registro de aportes ainda não está disponível.
+
+## Economia mensal
+
+O painel e os detalhes compartilham o cálculo de `src/lib/savings.ts`. É uma estimativa de planejamento sem juros ou rendimentos.
+
+- O restante é o objetivo menos a soma dos aportes, com mínimo de zero. Sem aportes, o saldo começa em zero.
+- Contamos os meses de calendário do próximo mês até o vencimento, inclusive. De dezembro a fevereiro são duas oportunidades, janeiro e fevereiro. A referência é a data de São Paulo, com relógio substituível nos testes.
+- No mês atual há uma oportunidade imediata. Se vence hoje, todo o restante é necessário hoje. Após o prazo, a meta incompleta mostra a falta e o aviso de expiração, sem estimativa mensal.
+- Ao atingir ou superar o objetivo, a meta é concluída mesmo após o prazo. Restante e economia mensal passam a zero.
+- Dividimos os centavos restantes pelas oportunidades e arredondamos para cima. R$ 100,00 em três meses requerem R$ 33,34 mensais. O arredondamento pode deixar a última parcela menor.
+
+Para executar os testes locais sem gravar dados, rode `node --test tests/goals.test.mjs tests/savings.test.mjs`. Consulte [a integração com o banco](docs/database.md) para os testes com sessão e gravação.
 
 ## Execução local
 

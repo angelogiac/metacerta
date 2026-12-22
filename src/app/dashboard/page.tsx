@@ -21,7 +21,7 @@ export default async function Dashboard() {
           {goals.length ? `${goals.length} ${goals.length === 1 ? "meta cadastrada" : "metas cadastradas"}` : "Qual é o seu próximo objetivo?"}
         </p>
         {!goals.length && <Link href="/metas/nova" className="mt-5 inline-block rounded-xl bg-accent px-5 py-3 font-semibold text-brand hover:bg-emerald-300">Criar minha primeira meta</Link>}
-        <p className="mt-5 text-sm text-emerald-100">Aportes e saldo acumulado estarão disponíveis em breve.</p>
+        <p className="mt-5 max-w-sm text-sm text-emerald-100">A estimativa mensal considera o que falta para cada meta, sem incluir rendimentos.</p>
       </Banner>
       <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {goals.map(goal => <GoalCard key={goal.id} goal={goal} />)}
