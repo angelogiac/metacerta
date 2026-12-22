@@ -1,1 +1,26 @@
 @import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+@theme {
+  --color-brand: #0f2923;
+  --color-accent: #10b981;
+  --color-canvas: #f5f7f9;
+  --color-surface: #fff;
+  --color-muted: #526561;
+  --color-action: #06674e;
+  --color-line: #dfe7e5;
+  --radius-panel: 1.25rem;
+  --spacing-gutter: clamp(1rem, 5vw, 4rem);
+  --shadow-panel: 0 3px 12px #0f292308;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-action);
+    outline-offset: 4px;
+    box-shadow: 0 0 0 4px white;
+  }
+}
