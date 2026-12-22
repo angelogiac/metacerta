@@ -1,28 +1,29 @@
-import { Wallet, FlaskConical } from "lucide-react";
-import { goals, totalSaved } from "../../data/demo";
+import Link from "next/link";
+import { Target } from "lucide-react";
+import { readGoals } from "../../lib/supabase/goals";
 import { GoalCard } from "../../components/goals/GoalCard";
 import { Banner } from "../../components/ui/Banner";
 
 export const metadata = { title: "Painel" };
 
-export default function Dashboard() {
+export default async function Dashboard() {
+  const goals = await readGoals();
+  if (!goals) return <p role="alert">Não foi possível carregar suas metas. Recarregue a página.</p>;
+
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Visão geral</h1>
-        <p className="flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-medium text-action">
-          <FlaskConical size={16} /> Dados demonstrativos
-        </p>
-      </div>
+      <h1 className="mb-6 text-3xl font-semibold tracking-tight">Visão geral</h1>
       <Banner>
         <h2 className="flex items-center gap-2 font-medium text-emerald-100">
-          <Wallet size={20} /> Total economizado
+          <Target size={20} /> Minhas metas
         </h2>
-        <p className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{totalSaved}</p>
-        <p className="mt-5 text-sm text-emerald-100">Em {goals.length} metas financeiras</p>
+        <p className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+          {goals.length ? `${goals.length} ${goals.length === 1 ? "meta cadastrada" : "metas cadastradas"}` : "Qual é o seu próximo objetivo?"}
+        </p>
+        {!goals.length && <Link href="/metas/nova" className="mt-5 inline-block rounded-xl bg-accent px-5 py-3 font-semibold text-brand hover:bg-emerald-300">Criar minha primeira meta</Link>}
+        <p className="mt-5 text-sm text-emerald-100">Aportes e saldo acumulado estarão disponíveis em breve.</p>
       </Banner>
-      <h2 className="mt-9 mb-5 text-2xl font-semibold tracking-tight">Minhas metas</h2>
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {goals.map(goal => <GoalCard key={goal.id} goal={goal} />)}
       </div>
     </>

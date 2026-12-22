@@ -1,0 +1,59 @@
+export const categories = {
+  travel: "Viagem",
+  home: "Moradia",
+  reserve: "Reserva de emergência",
+  other: "Outros",
+};
+
+export type Goal = {
+  id: string;
+  name: string;
+  category: keyof typeof categories;
+  target_amount_cents: number;
+  deadline: string;
+};
+
+export function parseAmount(input: string) {
+  const value = input.trim().replace(/^R\$\s*/, "");
+  if (value.length > 24 || !/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(value)) return null;
+  const [whole, fraction = ""] = value.replaceAll(".", "").split(",");
+  const cents = Number(whole + fraction.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+}
+
+export function formatAmount(cents: number) {
+  const digits = String(cents).padStart(3, "0");
+  const reais = Number(digits.slice(0, -2)).toLocaleString("pt-BR");
+  return reais + "," + digits.slice(-2);
+}
+
+export function validateGoal(form: FormData, now = new Date()) {
+  const field = (key: string) => {
+    const value = form.get(key);
+    return typeof value === "string" ? value.trim() : "";
+  };
+  const name = field("name");
+  const category = field("category");
+  const amount = parseAmount(field("amount"));
+  const deadline = field("deadline");
+
+  if (!name || name.length > 80 || name.includes("\0"))
+    return { error: "Informe um nome de até 80 caracteres.", field: "name" } as const;
+  if (!Object.hasOwn(categories, category))
+    return { error: "Selecione uma categoria.", field: "category" } as const;
+  if (!amount)
+    return { error: "Informe um valor entre R$ 0,01 e R$ 90.071.992.547.409,91, usando vírgula para os centavos.", field: "amount" } as const;
+
+  let today: string;
+  try {
+    today = new Intl.DateTimeFormat("sv-SE", { timeZone: field("timezone") }).format(now);
+  } catch {
+    return { error: "Não foi possível validar o fuso horário. Recarregue a página." } as const;
+  }
+  const date = new Date(deadline + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline) || !Number.isFinite(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== deadline || deadline <= today)
+    return { error: "Escolha uma data válida posterior a hoje.", field: "deadline" } as const;
+
+  return { data: { name, category: category as Goal["category"], target_amount_cents: amount, deadline } };
+}

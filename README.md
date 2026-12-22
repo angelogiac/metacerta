@@ -1,6 +1,6 @@
 # MetaCerta
 
-Aplicação web para acompanhamento de metas financeiras. O painel continua demonstrativo. A infraestrutura Supabase está preparada para as próximas etapas.
+Aplicação web para acompanhamento de metas financeiras. Cadastre uma meta em `/metas/nova` e consulte suas metas em `/dashboard`. Use o mesmo navegador e preserve os cookies para manter o acesso anônimo. O progresso começa em zero. Aportes e cálculos ainda estão indisponíveis.
 
 ## Execução local
 
@@ -16,6 +16,12 @@ npm run dev
 O primeiro comando instala as versões registradas no `package-lock.json`. O segundo inicia o servidor de desenvolvimento.
 
 Abra [localhost:3000](http://localhost:3000) ou o endereço indicado pelo terminal. Acesse o painel em `/dashboard`. Para encerrar o servidor, pressione Ctrl+C.
+
+## Acesso pela rede local em desenvolvimento
+
+Prefira `http://localhost:3000` no computador. Para testar pelo endereço de rede, defina `METACERTA_DEV_HOST` no `.env.local` com o IP exibido em Network por `npm run dev`, sem protocolo nem porta. Reinicie o servidor e atualize essa variável se o IP mudar. Use apenas em rede confiável. O Next.js usa esse host para autorizar recursos de desenvolvimento como o HMR.
+
+Mantenha o mesmo endereço durante o teste. O navegador separa os cookies de localhost e do IP, portanto cada um pode ter uma sessão anônima diferente.
 
 ## Supabase
 
@@ -41,4 +47,5 @@ O App Router do Next.js usa os arquivos em `src/app` para definir as rotas e o l
 | `npm run typecheck` | Gera os tipos das rotas e verifica o TypeScript sem emitir JavaScript. |
 | `npm run build` | Compila a aplicação para produção. |
 | `npm start` | Executa localmente a versão gerada pelo build. |
+| `node --test tests/goals.test.mjs` | Verifica a validação do cadastro sem acessar o Supabase. |
 | `node --env-file=.env.local tests/supabase.test.mjs` | Verifica o Auth e os bloqueios da Data API sem criar usuários. |

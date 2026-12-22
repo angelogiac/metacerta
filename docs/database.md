@@ -1,6 +1,6 @@
 # Banco de dados da MetaCerta
 
-A [migração inicial](../supabase/migrations/20261222000100_database_setup.sql) é transacional. O painel usa apenas os exemplos de `src/data/demo.ts`.
+A [migração inicial](../supabase/migrations/20261222000100_database_setup.sql) é transacional. O painel e os detalhes consultam `public.goals` com a sessão da requisição e as políticas RLS.
 
 ## Modelo
 
@@ -65,7 +65,7 @@ Em `.env.local`, use `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHA
 
 O cliente de navegador compartilha cookies com o de servidor por meio de @supabase/ssr. No servidor crie um cliente por requisição. O proxy chama getClaims para validar ou renovar tokens existentes e propaga cookies e cabeçalhos de cache. Futuras páginas personalizadas devem ser dinâmicas e não compartilhar cache entre usuários.
 
-A primeira ação privada deverá chamar e aguardar `ensureVisitor()` no navegador. O painel demonstrativo não cria contas. A função reaproveita a sessão local e compartilha chamadas simultâneas na mesma página. Sem sessão, solicita login anônimo. getSession serve apenas para detectar sessão. Use getClaims ou getUser para validar identidade no servidor.
+Ao enviar um formulário válido, o navegador aguarda `ensureVisitor()`. A função reaproveita a sessão local e compartilha chamadas simultâneas na mesma página. Sem sessão, solicita login anônimo. Abrir o painel não cria contas. A Server Action repete a validação, usa getClaims para verificar a identidade e envia apenas nome, categoria, valor em centavos e prazo. O banco define o proprietário.
 
 Sem login, o papel anon não tem privilégios financeiros. Após login anônimo o usuário recebe um UUID e usa authenticated. O banco preenche user_id com auth.uid() do token e não concede escrita nessa coluna. RLS restringe linhas visíveis e alterações ao dono. A política de aportes verifica a propriedade da meta também na inserção. Os privilégios por coluna impedem transferir uma movimentação entre metas.
 
