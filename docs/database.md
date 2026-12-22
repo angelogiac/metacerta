@@ -1,0 +1,109 @@
+# Banco de dados da MetaCerta
+
+A [migração inicial](../supabase/migrations/20261222000100_database_setup.sql) é transacional. O painel usa apenas os exemplos de `src/data/demo.ts`.
+
+## Modelo
+
+```mermaid
+erDiagram
+    AUTH_USERS ||--o{ GOALS : possui
+    GOALS ||--o{ TRANSACTIONS : recebe
+    GOALS ||--o| CONVERSIONS : origina
+    VISITS ||--o{ CONVERSIONS : atribui
+    AUTH_USERS {
+        uuid id PK
+    }
+    GOALS {
+        uuid id PK
+        uuid user_id FK
+        text name
+        bigint target_amount_cents
+        date deadline
+        text category
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    TRANSACTIONS {
+        uuid id PK
+        uuid goal_id FK
+        bigint amount_cents
+        text description
+        timestamptz created_at
+    }
+    VISITS {
+        uuid id PK
+        timestamptz visited_at
+        text utm_source
+        text utm_medium
+        text utm_campaign
+        text utm_content
+        text utm_term
+    }
+    CONVERSIONS {
+        uuid goal_id PK, FK
+        uuid visit_id FK
+        timestamptz converted_at
+    }
+```
+
+A chave primária (PK) identifica uma linha. A chave estrangeira (FK) exige uma linha existente na tabela de destino. Os UUIDs são gerados pelo banco. O Supabase gerencia `auth.users`.
+
+- **goals** contém proprietário, nome, objetivo, data limite e categoria. Nome e categoria exigem conteúdo. A data é finita e pode estar no passado para representar metas vencidas. Um gatilho renova `updated_at` ao editar a meta. Inserir um aporte não edita a meta.
+- **transactions** guarda aportes com valor positivo e descrição opcional. O dono é obtido pela meta. As datas de criação e de eventos usam instantes com fuso. Índices por proprietário ou meta e data decrescente atendem às listagens recentes.
+- **visits** tem horário e parâmetros opcionais de origem, mídia, campanha, conteúdo e termo. Não guarda IP, e-mail ou identificação do dispositivo.
+- **conversions** liga uma visita à meta criada. A própria meta é a PK, portanto uma visita pode converter várias metas, mas uma meta só conta uma vez. O índice por visita facilita a consulta. Em uma etapa futura, validar a atribuição no servidor e registrar a conversão na mesma transação da criação da meta, com tratamento de conflito em `goal_id`. Essa unicidade não deduplica duas metas distintas.
+
+Todas as FKs usam `ON DELETE CASCADE`. Excluir uma conta remove suas metas. Excluir uma meta remove seus aportes e sua conversão. Excluir uma visita remove suas conversões, preservando as metas. Assim, excluir metas ou visitas altera o histórico de conversões. Sair da sessão não exclui a conta.
+
+## Dinheiro
+
+R$ 10,35 corresponde a 1035 centavos. Inteiros evitam arredondamentos de frações decimais em ponto flutuante. Cada campo aceita de 1 a 9.007.199.254.740.991 centavos, o máximo inteiro seguro do tipo Number. O saldo será a soma dos aportes, sem cópia na meta. A soma pode exceder o limite individual. Manter o resultado de SUM(bigint) como numeric no PostgreSQL e transportar totais grandes como texto antes de usar BigInt ou validar a faixa no JavaScript.
+
+## Identidade e autorização
+
+Em `.env.local`, use `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` disponíveis em Connect no projeto. Ambas são públicas no navegador. Reinicie o servidor após mudanças e refaça o build para atualizar valores embutidos.
+
+O cliente de navegador compartilha cookies com o de servidor por meio de @supabase/ssr. No servidor crie um cliente por requisição. O proxy chama getClaims para validar ou renovar tokens existentes e propaga cookies e cabeçalhos de cache. Futuras páginas personalizadas devem ser dinâmicas e não compartilhar cache entre usuários.
+
+A primeira ação privada deverá chamar e aguardar `ensureVisitor()` no navegador. O painel demonstrativo não cria contas. A função reaproveita a sessão local e compartilha chamadas simultâneas na mesma página. Sem sessão, solicita login anônimo. getSession serve apenas para detectar sessão. Use getClaims ou getUser para validar identidade no servidor.
+
+Sem login, o papel anon não tem privilégios financeiros. Após login anônimo o usuário recebe um UUID e usa authenticated. O banco preenche user_id com auth.uid() do token e não concede escrita nessa coluna. RLS restringe linhas visíveis e alterações ao dono. A política de aportes verifica a propriedade da meta também na inserção. Os privilégios por coluna impedem transferir uma movimentação entre metas.
+
+Mantenha metacerta_private fora dos esquemas expostos pela Data API. Visitas e conversões têm RLS sem políticas públicas e permissões revogadas. Futuramente usar uma rotina restrita com permissões mínimas, validar origem e limitar tamanho e conteúdo dos parâmetros, que podem conter dados pessoais. Não há coleta nesta etapa.
+
+Perder cookies, trocar de dispositivo ou encerrar a sessão pode impedir a recuperação dos dados sem vincular uma identidade permanente. Antes de abrir ao público, integrar CAPTCHA ou Turnstile com envio do token no login, revisar limites de requisições, monitorar abuso e definir retenção e limpeza de contas inativas considerando as cascatas.
+
+## Validação remota da Issue #3 em 22/12/2026
+
+A migração inicial foi aplicada manualmente pelo SQL Editor do Supabase e o login anônimo foi habilitado no painel. A validação usou a chave publicável e não reaplicou o SQL. O comando `node --env-file=.env.local tests/supabase.test.mjs --write` concluiu três testes, sem falhas nem testes ignorados.
+
+| Cenário | Resultado observado |
+| --- | --- |
+| Supabase Auth | HTTP 200 e login anônimo habilitado |
+| Sessões | Dois usuários anônimos distintos. Uma nova instância com os mesmos cookies recuperou a identidade A |
+| Sem sessão | Leitura de goals e transactions recusada com 42501 |
+| Proprietário | Inserção e consulta de uma meta de 10.000 centavos e um aporte vinculado de 500 centavos |
+| Limites | Ambas as tabelas rejeitaram -1, zero e 9.007.199.254.740.992 centavos com 23514 |
+| Relacionamento | Aporte sem meta existente recusado com 42501 pela RLS antes de verificar diretamente a chave estrangeira |
+| Isolamento | B não leu, alterou nem excluiu os registros de A. A confirmou os dados intactos. Aporte de B na meta de A recusado com 42501 |
+| Analytics | A Data API recusou o esquema de visits e conversions com PGRST106, tanto sem sessão quanto com login anônimo |
+| Limpeza | Exclusão da meta de teste e contagem de zero metas e aportes visíveis para A |
+
+A RLS também oculta aportes sem meta visível. A contagem usa a sessão do proprietário e não verifica isoladamente a cascata física. Os UUIDs para remover as duas contas em Authentication → Users foram comunicados separadamente.
+
+## Aplicação em um novo ambiente
+
+1. Confira o projeto de destino e revise o SQL completo. Prefira um projeto de teste vazio. Se já houver tabelas homônimas, interrompa e compare o esquema.
+2. No SQL Editor, abra New query, cole a migração inteira de BEGIN a COMMIT e execute uma vez. Em caso de erro, confira a transação e use ROLLBACK se ainda estiver aberta. A execução manual não registra o histórico da CLI. Reconcilie o histórico antes de adotar db push.
+3. Em Table Editor, confira goals e transactions, as FKs e as políticas RLS. Em Data API, mantenha apenas os esquemas necessários expostos, sem metacerta_private.
+4. Em Authentication → Sign In / Providers, habilite Allow anonymous sign-ins e salve no ambiente de teste. Confira a configuração pelo teste de conexão.
+5. Na raiz, com Node 24 ou superior, execute o primeiro comando para leitura. Use o segundo somente no ambiente de teste já configurado.
+
+```sh
+node --env-file=.env.local tests/supabase.test.mjs
+node --env-file=.env.local tests/supabase.test.mjs --write
+```
+
+O teste com escrita cria duas identidades fictícias com cookies separados, restaura a sessão e verifica operações permitidas e proibidas. Ele tenta remover as metas do primeiro usuário ao terminar. As contas anônimas permanecem no Auth. Confira em Authentication → Users e remova apenas as contas de teste identificadas com segurança no projeto isolado. Não use credenciais administrativas nos testes. Se CAPTCHA estiver ativo, o teste automatizado de escrita precisará de integração com o desafio.
+
+Referências oficiais do Supabase sobre [SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client), [login anônimo](https://supabase.com/docs/guides/auth/auth-anonymous) e [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security).

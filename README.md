@@ -1,6 +1,6 @@
 # MetaCerta
 
-Aplicação web para acompanhamento de metas financeiras. Nesta etapa, a página inicial é provisória e serve para verificar a configuração do projeto.
+Aplicação web para acompanhamento de metas financeiras. O painel continua demonstrativo. A infraestrutura Supabase está preparada para as próximas etapas.
 
 ## Execução local
 
@@ -15,7 +15,13 @@ npm run dev
 
 O primeiro comando instala as versões registradas no `package-lock.json`. O segundo inicia o servidor de desenvolvimento.
 
-Abra [localhost:3000](http://localhost:3000) ou o endereço indicado pelo terminal. A página deve mostrar “MetaCerta” e “Aplicação em desenvolvimento.”. Para encerrar o servidor, pressione Ctrl+C.
+Abra [localhost:3000](http://localhost:3000) ou o endereço indicado pelo terminal. Acesse o painel em `/dashboard`. Para encerrar o servidor, pressione Ctrl+C.
+
+## Supabase
+
+Em uma instalação nova, copie `.env.example` para `.env.local` e preencha a URL e a chave publicável antes de iniciar o Next.js. Preserve o arquivo local se já existir. Nunca coloque uma chave administrativa nessas variáveis.
+
+A [migração inicial](supabase/migrations/20261222000100_database_setup.sql) já foi aplicada manualmente pelo SQL Editor no projeto Supabase da MetaCerta. Não a reaplique nesse ambiente. Consulte o [modelo, as políticas e os resultados de integração](docs/database.md). O build não aplica migrações.
 
 No PowerShell, se a execução de `npm.ps1` estiver bloqueada, use `npm.cmd` no lugar de `npm`.
 
@@ -35,3 +41,4 @@ O App Router do Next.js usa os arquivos em `src/app` para definir as rotas e o l
 | `npm run typecheck` | Gera os tipos das rotas e verifica o TypeScript sem emitir JavaScript. |
 | `npm run build` | Compila a aplicação para produção. |
 | `npm start` | Executa localmente a versão gerada pelo build. |
+| `node --env-file=.env.local tests/supabase.test.mjs` | Verifica o Auth e os bloqueios da Data API sem criar usuários. |
