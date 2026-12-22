@@ -11,7 +11,7 @@ export default function Home() {
       </h1>
       <p className="my-6 max-w-sm text-emerald-50">Acompanhe suas metas financeiras e veja quanto falta para chegar lá.</p>
       <Link href="/dashboard" className="inline-flex items-center gap-3 rounded-xl bg-accent px-5 py-3 font-semibold text-brand hover:bg-emerald-300">
-        Explorar painel demonstrativo <ArrowRight size={19} />
+        Acessar painel <ArrowRight size={19} />
       </Link>
     </Banner>
   );
