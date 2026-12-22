@@ -28,6 +28,7 @@ erDiagram
         uuid goal_id FK
         bigint amount_cents
         text description
+        date occurred_on
         timestamptz created_at
     }
     VISITS {
@@ -54,6 +55,14 @@ A chave primária (PK) identifica uma linha. A chave estrangeira (FK) exige uma 
 - **conversions** liga uma visita à meta criada. A própria meta é a PK, portanto uma visita pode converter várias metas, mas uma meta só conta uma vez. O índice por visita facilita a consulta. Em uma etapa futura, validar a atribuição no servidor e registrar a conversão na mesma transação da criação da meta, com tratamento de conflito em `goal_id`. Essa unicidade não deduplica duas metas distintas.
 
 Todas as FKs usam `ON DELETE CASCADE`. Excluir uma conta remove suas metas. Excluir uma meta remove seus aportes e sua conversão. Excluir uma visita remove suas conversões, preservando as metas. Assim, excluir metas ou visitas altera o histórico de conversões. Sair da sessão não exclui a conta.
+
+## Data do aporte
+
+O projeto existente já recebeu a migração inicial. Execute somente [20261222000200_transaction_date.sql](../supabase/migrations/20261222000200_transaction_date.sql) uma vez no SQL Editor do projeto correto. Em uma instalação nova, aplique primeiro a migração inicial. Cole o arquivo completo, de BEGIN a COMMIT. Confira em Table Editor se transactions possui occurred_on do tipo date, obrigatório. Em caso de falha, confira o erro e reverta uma transação ainda aberta antes de prosseguir.
+
+A migração foi aplicada manualmente no Supabase da MetaCerta. Não a reaplique nesse projeto. `created_at` preserva o instante de cadastro. `occurred_on` é o dia informado para a economia, mesmo que anterior ao cadastro. Registros antigos recebem o dia da criação em São Paulo. Inserções sem data usam o dia atual nesse fuso. A restrição compara a data informada com a data de criação em São Paulo, de modo que o limite permaneça fixo para cada registro. A única nova permissão de authenticated é inserir a data.
+
+A seção expansível e a Server Action usam validateContribution de src/lib/goals.ts. O valor precisa ser positivo, em centavos seguros, a descrição aceita até 200 caracteres e a data precisa existir e não ultrapassar o dia atual em São Paulo. A ação usa a sessão atual e envia o UUID da meta. A política own_transactions exige uma meta existente do proprietário. Após receber o ID da movimentação, a ação invalida os detalhes e o painel. A nova leitura recalcula os valores via calculateSavings sem limitar o acumulado ao objetivo.
 
 ## Dinheiro
 
@@ -96,7 +105,7 @@ A RLS também oculta aportes sem meta visível. A contagem usa a sessão do prop
 ## Aplicação em um novo ambiente
 
 1. Confira o projeto de destino e revise o SQL completo. Prefira um projeto de teste vazio. Se já houver tabelas homônimas, interrompa e compare o esquema.
-2. No SQL Editor, abra New query, cole a migração inteira de BEGIN a COMMIT e execute uma vez. Em caso de erro, confira a transação e use ROLLBACK se ainda estiver aberta. A execução manual não registra o histórico da CLI. Reconcilie o histórico antes de adotar db push.
+2. No SQL Editor, abra New query e execute cada arquivo de supabase/migrations em ordem de nome, uma vez por arquivo. Em caso de erro, confira a transação e use ROLLBACK se ainda estiver aberta. A execução manual não registra o histórico da CLI. Reconcilie o histórico antes de adotar db push.
 3. Em Table Editor, confira goals e transactions, as FKs e as políticas RLS. Em Data API, mantenha apenas os esquemas necessários expostos, sem metacerta_private.
 4. Em Authentication → Sign In / Providers, habilite Allow anonymous sign-ins e salve no ambiente de teste. Confira a configuração pelo teste de conexão.
 5. Na raiz, com Node 24 ou superior, execute o primeiro comando para leitura. Use o segundo somente no ambiente de teste já configurado.

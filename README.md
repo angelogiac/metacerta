@@ -1,6 +1,12 @@
 # MetaCerta
 
-Aplicação web para acompanhamento de metas financeiras. Cadastre uma meta em `/metas/nova` e consulte suas metas em `/dashboard`. Use o mesmo navegador e preserve os cookies para manter o acesso anônimo. A estimativa mensal considera os aportes existentes. A interface de registro de aportes ainda não está disponível.
+Aplicação web para acompanhamento de metas financeiras. Cadastre uma meta em `/metas/nova` e consulte suas metas em `/dashboard`. Use o mesmo navegador e preserve os cookies para manter o acesso anônimo.
+
+## Registrar aporte
+
+Antes de testar a gravação, aplique a [migração da data do aporte](docs/database.md#data-do-aporte). Abra uma meta, selecione **Registrar aporte**, informe quanto economizou, confira a data e confirme. A descrição é opcional. O registro não transfere dinheiro. Metas vencidas ou atingidas continuam aceitando aportes.
+
+Após a confirmação, confira o acumulado, o restante e a estimativa mensal nos detalhes e no painel. Se a conexão cair durante o envio, verifique o saldo antes de reenviar. O sistema não repete a gravação automaticamente.
 
 ## Economia mensal
 
@@ -12,7 +18,7 @@ O painel e os detalhes compartilham o cálculo de `src/lib/savings.ts`. É uma e
 - Ao atingir ou superar o objetivo, a meta é concluída mesmo após o prazo. Restante e economia mensal passam a zero.
 - Dividimos os centavos restantes pelas oportunidades e arredondamos para cima. R$ 100,00 em três meses requerem R$ 33,34 mensais. O arredondamento pode deixar a última parcela menor.
 
-Para executar os testes locais sem gravar dados, rode `node --test tests/goals.test.mjs tests/savings.test.mjs`. Consulte [a integração com o banco](docs/database.md) para os testes com sessão e gravação.
+Para executar os testes locais sem gravar dados, rode `node --test tests/goals.test.mjs tests/savings.test.mjs tests/contributions.test.mjs`. Consulte [a integração com o banco](docs/database.md) para os testes com sessão e gravação.
 
 ## Execução local
 

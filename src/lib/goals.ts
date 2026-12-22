@@ -21,10 +21,43 @@ export function parseAmount(input: string) {
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
 }
 
-export function formatAmount(cents: number) {
+export function formatAmount(cents: number | bigint) {
   const digits = String(cents).padStart(3, "0");
-  const reais = Number(digits.slice(0, -2)).toLocaleString("pt-BR");
+  const reais = BigInt(digits.slice(0, -2)).toLocaleString("pt-BR");
   return reais + "," + digits.slice(-2);
+}
+
+export function isGoalId(value: string) {
+  return /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+}
+
+function validDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+const brazilCalendar = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" });
+
+export function brazilDate(now = new Date()) {
+  return brazilCalendar.format(now);
+}
+
+export function validateContribution(form: FormData, now = new Date()) {
+  const amount = form.get("amount");
+  const date = form.get("occurred_on");
+  const description = form.get("description") ?? "";
+  const cents = typeof amount === "string" && parseAmount(amount);
+  if (!cents) {
+    return { field: "amount", error: "Informe um aporte entre R$ 0,01 e R$ 90.071.992.547.409,91." };
+  }
+  if (typeof date !== "string" || !validDate(date) || date > brazilDate(now)) {
+    return { field: "occurred_on", error: "Informe uma data válida até hoje, no horário de Brasília." };
+  }
+  if (typeof description !== "string" || description.length > 200 || description.includes("\0")) {
+    return { field: "description", error: "Use uma descrição de até 200 caracteres." };
+  }
+  return { data: { amount_cents: cents, occurred_on: date, description: description.trim() || null } };
 }
 
 export function validateGoal(form: FormData, now = new Date()) {
@@ -50,9 +83,7 @@ export function validateGoal(form: FormData, now = new Date()) {
   } catch {
     return { error: "Não foi possível validar o fuso horário. Recarregue a página." } as const;
   }
-  const date = new Date(deadline + "T00:00:00Z");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline) || !Number.isFinite(date.getTime()) ||
-      date.toISOString().slice(0, 10) !== deadline || deadline <= today)
+  if (!validDate(deadline) || deadline <= today)
     return { error: "Escolha uma data válida posterior a hoje.", field: "deadline" } as const;
 
   return { data: { name, category: category as Goal["category"], target_amount_cents: amount, deadline } };

@@ -34,16 +34,24 @@ export async function readGoals(id?: string) {
   try {
     const client = await authenticatedClient();
     if (!client) return [];
-    let query = client.from("goals")
-      .select("id,name,category,target_amount_cents,deadline")
-      .order("created_at", { ascending: false });
-    if (id) query = query.eq("id", id);
-    const { data, error } = await query.overrideTypes<Goal[], { merge: false }>();
-    if (error) return null;
-    if (!data.length) return [];
+    // O total do painel deve incluir também as metas além da primeira página.
+    const goals: Goal[] = [];
+    while (true) {
+      let query = client.from("goals")
+        .select("id,name,category,target_amount_cents,deadline", { count: "exact" })
+        .order("created_at", { ascending: false }).order("id")
+        .range(goals.length, goals.length + 999);
+      if (id) query = query.eq("id", id);
+      const { data, error, count } = await query.overrideTypes<Goal[], { merge: false }>();
+      if (error || count === null) return null;
+      goals.push(...data);
+      if (goals.length >= count) break;
+      if (!data.length) return null;
+    }
+    if (!goals.length) return [];
     const balances = await readBalances(client, id);
     const now = new Date();
-    return data.map(goal => ({
+    return goals.map(goal => ({
       ...goal,
       savings: calculateSavings(goal, balances.get(goal.id), now),
     }));
