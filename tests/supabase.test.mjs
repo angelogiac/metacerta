@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createServerClient } from "@supabase/ssr";
 import { ensureSession } from "../src/lib/supabase/session.ts";
+import { brazilDate } from "../src/lib/goals.ts";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -72,12 +73,12 @@ test("Sessões, integridade e isolamento financeiro", {
   await checkAnalytics(a);
 
   const goal = {
-    name: "Teste fictício", category: "Teste", deadline: "2099-01-01",
+    name: `Teste MC6 ${crypto.randomUUID()}`, category: "Teste", deadline: "2099-01-01",
     target_amount_cents: 10000,
   };
   t.after(async () => {
     // O cliente A tem uma identidade nova exclusiva deste teste.
-    await ok(a.from("goals").delete().eq("user_id", user.id));
+    await ok(a.from("goals").delete().eq("user_id", user.id).eq("name", goal.name));
     for (const table of ["goals", "transactions"]) {
       const { count, error } = await a.from(table).select("id", { count: "exact", head: true });
       assert.ifError(error);
@@ -93,6 +94,14 @@ test("Sessões, integridade e isolamento financeiro", {
   const entry = { goal_id: saved.id, amount_cents: 500 };
   const tx = await ok(a.from("transactions").insert(entry).select().single());
   assert.equal(tx.goal_id, saved.id);
+  assert.equal(tx.occurred_on, brazilDate(new Date(tx.created_at)));
+  const past = { ...entry, occurred_on: "2020-02-29", description: "Teste retroativo MC6" };
+  const retroactive = await ok(a.from("transactions").insert(past).select().single());
+  assert.equal(retroactive.occurred_on, past.occurred_on);
+  assert.notEqual(brazilDate(new Date(retroactive.created_at)), past.occurred_on);
+  const future = await a.from("transactions").insert({ ...entry, occurred_on: "9999-12-31" });
+  assert.equal(future.error?.code, "23514");
+  assert.equal((await b.from("transactions").insert(past)).error?.code, "42501");
 
   for (const value of [-1, 0, Number.MAX_SAFE_INTEGER + 1]) {
     const invalid = await a.from("goals").insert({ ...goal, target_amount_cents: value });

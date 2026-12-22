@@ -42,6 +42,7 @@ export function GoalCard({ goal, detail = false }: { goal: Goal & { savings: Sav
         </div>
       </div>
       <div className={`rounded-xl p-4 ${monthly === null ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-action"}`}>
+        {status === "completed" && <p className="mb-1 font-bold">Meta atingida!</p>}
         <p className="text-sm font-medium">
           {monthly === null ? "Prazo expirado" : status === "today" ? "Necessário hoje" : "Economia mensal necessária"}
         </p>
@@ -52,13 +53,14 @@ export function GoalCard({ goal, detail = false }: { goal: Goal & { savings: Sav
       <dl className="mt-5 space-y-3 border-t border-line pt-5 text-sm">
         {[
           ["Categoria", labels[category]],
+          ["Valor acumulado", `R$ ${formatAmount(goal.savings.saved)}`],
           ["Valor restante", `R$ ${formatAmount(remaining)}`],
           ["Data limite", goal.deadline.split("-").reverse().join("/")],
           ["Prazo restante", term],
         ].map(([label, value]) => (
           <div key={label} className="flex flex-wrap justify-between gap-x-2">
             <dt className="text-muted">{label}</dt>
-            <dd className="font-semibold">{value}</dd>
+            <dd className="font-semibold wrap-anywhere">{value}</dd>
           </div>
         ))}
       </dl>
