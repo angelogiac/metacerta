@@ -1,3 +1,4 @@
+import { UtmCapture } from "./UtmCapture";
 import type { Metadata } from "next";
 import { LandingMotion } from "./LandingMotion";
 import Link from "next/link";
@@ -104,6 +105,7 @@ const steps = [
 export default function Home() {
   return (
     <LandingMotion>
+      <UtmCapture />
       <section className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14 lg:py-6">
         <div>
           <h1 data-reveal className="text-[clamp(2.25rem,5vw,4.25rem)] leading-[1.07] font-semibold tracking-[-0.05em] text-balance">
