@@ -76,7 +76,13 @@ A rota `/` apresenta o planejamento financeiro e leva diretamente ao cadastro em
 - `CreateGoalLink` concentra as chamadas principal e final. O cabeçalho mantém os atalhos compartilhados. Os links usam `prefetch={false}` para evitar antecipar a navegação. A captura da origem ocorre na entrada da página, independentemente do CTA.
 - A demonstração fica abaixo do texto em telas pequenas e ao lado a partir de 1024px. A lista de passos, os benefícios e o `Banner` final completam a página.
 
-Para testar, rode `npm run dev` e abra `http://localhost:3000/?utm_source=teste&utm_campaign=mc9` em uma janela privada. Confira o exemplo, use Tab para percorrer os seis links e Enter para abrir cada destino. Verifique o foco, a ausência de rolagem horizontal em 320, 390, 768, 1024 e 1440px e a ausência de cookies de sessão antes da navegação. Para validar a versão otimizada, execute `npm run build` e depois `npm run start`.
+Para testar, rode `npm run dev` e abra `http://localhost:3000/?utm_source=teste&utm_campaign=mc9` em uma janela privada. Confira o exemplo, use Tab para percorrer os seis links e Enter para abrir cada destino. Verifique o foco, a ausência de rolagem horizontal em 320, 390, 768, 1024 e 1440px e que a visita não cria uma conta no Supabase Auth. Para validar a versão otimizada, execute `npm run build` e depois `npm run start`.
+
+## Segurança de analytics
+
+Aplique a [migração de segurança](supabase/migrations/20261223000100_secure_analytics.sql) apenas após revisão. Para ativar as gravações, configure no servidor `SUPABASE_SECRET_KEY` (chave secreta do Supabase) e `ANALYTICS_HMAC_KEY` (segredo independente gerado com pelo menos 32 bytes aleatórios, codificado em hexadecimal). Não reutilize a chave publicável nem use prefixo `NEXT_PUBLIC_`. Mantenha os segredos fora do Git e de logs. Sem a configuração completa, as gravações de analytics ficam indisponíveis. O cadastro financeiro e a leitura do painel continuam usando os clientes originais.
+
+Consulte [limites, autorização e privacidade](docs/database.md#visitas-e-conversoes) antes de publicar.
 
 ## Origem da campanha na aba
 
@@ -88,6 +94,6 @@ A chave `metacerta:first-touch:v1` no `sessionStorage` guarda um objeto `FirstTo
 - O valor decodificado admite até 256 unidades UTF-16 antes da normalização. Após normalizar Unicode e espaços, aceita até 100 caracteres, começando por letra ou número. Permite acentos, espaços, ponto, sublinhado, hífen, & e +. Use %2B para um sinal de mais literal. Valores fora do limite são descartados.
 - Use apenas identificadores públicos de campanha. O filtro rejeita formatos comuns de dados sensíveis, mas não consegue distinguir todo nome pessoal ou segredo de um rótulo válido. Nunca inclua dados pessoais ou credenciais em URLs.
 - A origem dura pela sessão da aba na mesma origem (protocolo, domínio e porta), inclusive após recargas e navegação. Não há prazo adicional. Fechar a aba normalmente encerra a sessão. A restauração do navegador pode recuperá-la. Abas independentes são isoladas. Duplicar a aba ou abrir outra com vínculo à original pode copiar o registro inicial. Depois, as cópias evoluem separadamente.
-- Sem JavaScript ou com armazenamento bloqueado, o site continua funcional sem garantia de atribuição. Não há alternativa em cookies ou armazenamento permanente.
+- Sem JavaScript ou com armazenamento bloqueado, o site continua funcional sem garantia de atribuição. O cookie de segurança não substitui o armazenamento das UTMs.
 
 Execute `node --test tests/utm.test.mjs`. Para validar com `npm run dev`, abra `http://localhost:3000/?utm_source=instagram&utm_medium=social&utm_campaign=metas2027` em uma aba independente. Confira a chave em Application → Session Storage no DevTools. Navegue até o cadastro e o painel, recarregue e volte à página inicial com outra campanha. O registro deve permanecer igual. Em outra aba independente, abra a raiz sem parâmetros para conferir a origem direta.

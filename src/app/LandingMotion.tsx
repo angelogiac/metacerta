@@ -12,9 +12,12 @@ function demoCounter(figure: HTMLElement) {
   const money = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2 });
   const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
   let frame = 0;
+  let previous = 60;
 
   function render(t: number) {
     const value = Math.floor(600 * t) / 10;
+    if (value === previous) return;
+    previous = value;
     const amount = value * 120;
     saved.textContent = "R$ " + money.format(amount);
     monthly.textContent = "R$ " + money.format((12000 - amount) / 8);
@@ -71,7 +74,7 @@ export function LandingMotion({ children }: { children: ReactNode }) {
       const top = figure.getBoundingClientRect().top;
       const distance = Math.max(1, Math.min(innerHeight, top + scrollY));
       const t = Math.max(0, Math.min(1, 1 - top / distance));
-      // A tangente orienta o avi?o na ponta do rastro.
+      // A tangente orienta o avião na ponta do rastro.
       const position = length * (0.36 + 0.64 * t);
       const point = route.getPointAtLength(position);
       const before = route.getPointAtLength(position - 5);
@@ -115,11 +118,11 @@ export function LandingMotion({ children }: { children: ReactNode }) {
     configure();
     reduced.addEventListener("change", configure);
     return () => {
+      reveals.disconnect();
+      flight.disconnect();
       counter.finish();
       reduced.removeEventListener("change", configure);
       stop();
-      flight.disconnect();
-      reveals.disconnect();
     };
   }, []);
 

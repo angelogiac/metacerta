@@ -25,7 +25,7 @@ test("só os campos permitidos vão para o banco", () => {
   assert.deepEqual(validate({ user_id: "outro" }).data, {
     name: "Viagem", category: "travel", target_amount_cents: 100005, deadline: "2028-02-29",
   });
-  for (const name of [" ", "a".repeat(81)]) assert.equal(validate({ name }).field, "name");
+  for (const name of [" ", "\u200b", "Meta\u0001", "a".repeat(81)]) assert.equal(validate({ name }).field, "name");
   assert.equal(validate({ category: "constructor" }).field, "category");
 });
 

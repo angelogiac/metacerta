@@ -31,26 +31,36 @@ export const authenticatedClient = cache(async () => {
   return data?.claims.sub ? client : null;
 });
 
+async function readGoalRows(client: SupabaseClient, id?: string) {
+  // O total do painel deve incluir também as metas além da primeira página.
+  const goals: Goal[] = [];
+  while (true) {
+    let query = client.from("goals")
+      .select("id,name,category,target_amount_cents,deadline", { count: "exact" })
+      .order("created_at", { ascending: false }).order("id")
+      .range(goals.length, goals.length + 999);
+    if (id) query = query.eq("id", id);
+    const { data, error, count } = await query.overrideTypes<Goal[], { merge: false }>();
+    if (error || count === null) return null;
+    goals.push(...data);
+    if (goals.length >= count) break;
+    if (!data.length) return null;
+  }
+  return goals;
+}
+
 export async function readGoals(id?: string) {
   try {
     const client = await authenticatedClient();
     if (!client) return [];
-    // O total do painel deve incluir também as metas além da primeira página.
-    const goals: Goal[] = [];
-    while (true) {
-      let query = client.from("goals")
-        .select("id,name,category,target_amount_cents,deadline", { count: "exact" })
-        .order("created_at", { ascending: false }).order("id")
-        .range(goals.length, goals.length + 999);
-      if (id) query = query.eq("id", id);
-      const { data, error, count } = await query.overrideTypes<Goal[], { merge: false }>();
-      if (error || count === null) return null;
-      goals.push(...data);
-      if (goals.length >= count) break;
-      if (!data.length) return null;
-    }
+    // No painel as duas consultas usam a mesma sessão e filtros RLS independentes.
+    const [goals, panelBalances] = await Promise.all([
+      readGoalRows(client, id),
+      id ? null : readBalances(client),
+    ]);
+    if (!goals) return null;
     if (!goals.length) return [];
-    const balances = await readBalances(client, id);
+    const balances = panelBalances ?? await readBalances(client, id);
     const now = new Date();
     return goals.map(goal => ({
       ...goal,

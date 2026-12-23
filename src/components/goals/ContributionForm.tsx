@@ -1,24 +1,25 @@
 "use client";
 
+import { useFormError } from "./useFormError";
 import { useRef, useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
 import { registerContribution } from "../../app/metas/[id]/actions";
 import { brazilDate, formatAmount, parseAmount, validateContribution } from "../../lib/goals";
 
-const input = "mt-1.5 block w-full min-w-0 rounded-xl border border-muted/60 bg-surface px-3 py-3 text-base font-normal";
+const input = "mt-1.5 block w-full min-w-0 rounded-xl border border-muted/80 bg-surface px-3 py-3 text-base font-normal";
 const button = "rounded-xl bg-brand px-4 py-3 font-semibold text-white hover:bg-action disabled:cursor-wait disabled:opacity-70";
 
 export function ContributionForm({ goalId }: { goalId: string }) {
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   const [date, setDate] = useState("");
-  const [error, setError] = useState("");
+  const { error, setError, setInvalid, clearError, fieldProps } = useFormError();
   const [success, setSuccess] = useState(false);
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
 
   function close() {
     setDate("");
-    setError("");
+    clearError();
     requestAnimationFrame(() => trigger?.focus());
   }
 
@@ -29,6 +30,7 @@ export function ContributionForm({ goalId }: { goalId: string }) {
     const values = new FormData(form);
     const result = validateContribution(values);
     if (!result.data) {
+      setInvalid(result.field);
       setError(result.error);
       form.querySelector<HTMLElement>(`[name="${result.field}"]`)?.focus();
       return;
@@ -36,7 +38,7 @@ export function ContributionForm({ goalId }: { goalId: string }) {
 
     lock.current = true;
     setPending(true);
-    setError("");
+    clearError();
     try {
       const response = await registerContribution(goalId, values);
       if (response.error) setError(response.error);
@@ -68,26 +70,26 @@ export function ContributionForm({ goalId }: { goalId: string }) {
       </div>
       <div id="contribution">
         {date && (
-          <form method="post" noValidate onSubmit={submit} className="mt-3 rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-6">
+          <form method="post" aria-busy={pending} noValidate onSubmit={submit} className="mt-3 rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-6">
             <fieldset disabled={pending} className="min-w-0 space-y-4 text-sm font-semibold">
               <p className="font-normal text-muted">Registre quanto você economizou. Nenhuma transferência bancária será feita.</p>
               <label className="block">Valor do aporte (R$)
-                <input className={input} name="amount" inputMode="decimal" required placeholder="0,00"
+                <input className={input} {...fieldProps("amount")} inputMode="decimal" required placeholder="0,00"
                   onBlur={({ target }) => {
                     const cents = parseAmount(target.value);
                     if (cents) target.value = formatAmount(cents);
                   }} />
               </label>
               <label className="block">Data da movimentação
-                <input className={input} type="date" name="occurred_on" required defaultValue={date} max={date} />
+                <input className={input} type="date" {...fieldProps("occurred_on")} required defaultValue={date} max={date} />
               </label>
               <label className="block">Descrição (opcional)
-                <textarea className={input} name="description" rows={2} maxLength={200} placeholder="Até 200 caracteres" />
+                <textarea className={input} {...fieldProps("description")} rows={2} maxLength={200} placeholder="Até 200 caracteres" />
               </label>
-              {error && <p role="alert" className="text-red-800">{error}</p>}
+              {error && <p id="form-error" role="alert" className="text-red-800">{error}</p>}
               <div className="flex flex-wrap gap-2">
                 <button type="submit" className={button + " grow"}>{pending ? "Salvando…" : "Confirmar aporte"}</button>
-                <button type="button" className="grow rounded-xl border border-line px-4 py-3 hover:bg-canvas" onClick={close}>Cancelar</button>
+                <button type="button" className="grow rounded-xl border border-muted/80 px-4 py-3 hover:bg-canvas" onClick={close}>Cancelar</button>
               </div>
             </fieldset>
           </form>

@@ -1,3 +1,4 @@
+import { QueryError } from "../../components/ui/QueryError";
 import Link from "next/link";
 import { Target } from "lucide-react";
 import { readGoals } from "../../lib/supabase/goals";
@@ -9,7 +10,7 @@ export const metadata = { title: "Painel" };
 
 export default async function Dashboard() {
   const goals = await readGoals();
-  if (!goals) return <p role="alert">Não foi possível carregar suas metas. Recarregue a página.</p>;
+  if (!goals) return <QueryError title="Visão geral" message="Não foi possível carregar suas metas." />;
   const saved = goals.reduce((sum, goal) => sum + goal.savings.saved, BigInt(0));
 
   return (

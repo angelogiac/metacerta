@@ -24,7 +24,9 @@ test("rejeita objetivo inválido e saldo negativo", () => {
   for (const target of [0, -1, NaN, Infinity, 1.5, max + 1]) {
     assert.throws(() => calculateProgress(1n, target), RangeError);
   }
-  assert.throws(() => calculateProgress(-1n, 100), RangeError);
+  assert.throws(() => calculateProgress(-1n, 100), {
+    name: "RangeError", message: "Valores inválidos para o progresso",
+  });
 });
 
 for (const [saved, status, percent, monthly] of [
