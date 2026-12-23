@@ -52,7 +52,7 @@ A chave primária (PK) identifica uma linha. A chave estrangeira (FK) exige uma 
 - **goals** contém proprietário, nome, objetivo, data limite e categoria. Nome e categoria exigem conteúdo. A data é finita e pode estar no passado para representar metas vencidas. Um gatilho renova `updated_at` ao editar a meta. Inserir um aporte não edita a meta.
 - **transactions** guarda aportes com valor positivo e descrição opcional. O dono é obtido pela meta. As datas de criação e de eventos usam instantes com fuso. Índices por proprietário ou meta e data decrescente atendem às listagens recentes.
 - **visits** tem horário e parâmetros opcionais de origem, mídia, campanha, conteúdo e termo. Não guarda IP, e-mail ou identificação do dispositivo.
-- **conversions** liga uma visita à meta criada. A própria meta é a PK, portanto uma visita pode converter várias metas, mas uma meta só conta uma vez. O índice por visita facilita a consulta. Em uma etapa futura, validar a atribuição no servidor e registrar a conversão na mesma transação da criação da meta, com tratamento de conflito em `goal_id`. Essa unicidade não deduplica duas metas distintas.
+- **conversions** liga uma visita à meta criada. A própria meta é a PK, portanto uma visita pode converter várias metas, mas uma meta só conta uma vez. O índice por visita facilita a consulta. O registro ocorre depois da confirmação da meta e trata conflito pela chave da meta. Essa unicidade não deduplica duas metas distintas.
 
 Todas as FKs usam `ON DELETE CASCADE`. Excluir uma conta remove suas metas. Excluir uma meta remove seus aportes e sua conversão. Excluir uma visita remove suas conversões, preservando as metas. Assim, excluir metas ou visitas altera o histórico de conversões. Sair da sessão não exclui a conta.
 
@@ -80,7 +80,7 @@ Ao enviar um formulário válido, o navegador aguarda `ensureVisitor()`. A funç
 
 Sem login, o papel anon não tem privilégios financeiros. Após login anônimo o usuário recebe um UUID e usa authenticated. O banco preenche user_id com auth.uid() do token e não concede escrita nessa coluna. RLS restringe linhas visíveis e alterações ao dono. A política de aportes verifica a propriedade da meta também na inserção. Os privilégios por coluna impedem transferir uma movimentação entre metas.
 
-Mantenha metacerta_private fora dos esquemas expostos pela Data API. Visitas e conversões têm RLS sem políticas públicas e permissões revogadas. Futuramente usar uma rotina restrita com permissões mínimas, validar origem e limitar tamanho e conteúdo dos parâmetros, que podem conter dados pessoais. Não há coleta nesta etapa.
+Mantenha metacerta_private fora dos esquemas expostos pela Data API. Visitas e conversões têm RLS sem políticas públicas e permissões revogadas. As operações de analytics passam por funções restritas.
 
 Perder cookies, trocar de dispositivo ou encerrar a sessão pode impedir a recuperação dos dados sem vincular uma identidade permanente. Antes de abrir ao público, integrar CAPTCHA ou Turnstile com envio do token no login, revisar limites de requisições, monitorar abuso e definir retenção e limpeza de contas inativas considerando as cascatas.
 
@@ -155,3 +155,26 @@ Enquanto faltar pelo menos um centavo, o máximo exibido é 99,99%. Ao atingir o
 A barra usa `role="progressbar"`, nome da meta, limites 0 e 100, valor numérico e percentual em português. O texto visível comunica o progresso sem depender de cor ou animação.
 
 Execute `node --test tests/progress.test.mjs tests/savings.test.mjs` para verificar os percentuais, o arredondamento, os limites numéricos e a situação em relação ao prazo. Para reproduzir no navegador, crie uma meta de R$ 35.000 e registre aportes de R$ 20.250, R$ 14.750 e R$ 2.000. Confira 57,86%, conclusão e excedente nas duas telas.
+
+## Visitas e conversoes
+
+A [migração de analytics](../supabase/migrations/20261222000300_analytics.sql) requer as tabelas da migração inicial. Revise o SQL antes de aplicar. O painel público fica em `/analytics`. Até a migração estar disponível, ele pode exibir erro de consulta.
+
+### Atribuição
+
+1. Na landing page, o navegador reutiliza a primeira origem da aba e guarda um UUID v4 em `metacerta:visit:v1` no sessionStorage. A sessão dura enquanto esse armazenamento existir. Abas duplicadas ou restauradas podem herdar o mesmo UUID. Contamos sessões da página inicial, não pessoas únicas.
+2. A ação de servidor revalida as cinco UTMs. A função `record_visit` valida o UUID e os campos e usa o horário do banco. Uma recarga ou nova tentativa com o mesmo ID não altera a origem. Uma visita sem UTMs válidas é direta. Uma campanha sem fonte reconhecida entra em Outros. A visita não exige login.
+3. O formulário apenas lê o UUID. Depois de confirmar a inserção da meta, a ação agenda `record_conversion` com `after`. A função exige autenticação, propriedade da meta e visita existente. O conflito pela chave da meta preserva a primeira atribuição. Sem visita não se cria uma artificial.
+4. A visita tem uma repetição após 600 ms. A conversão tem até três tentativas com pausas de 400 e 1.200 ms. Assim, uma visita atrasada ainda pode ser associada. Não há fila durável. Falhas prolongadas, interrupção do servidor, bloqueio de JavaScript ou armazenamento podem causar perdas. Uma meta permanece válida mesmo sem conversão.
+
+### Métricas públicas
+
+`analytics_summary` agrupa primeiro por UUID da visita, incluindo sessões sem metas. Por canal, conta visitas, visitas com ao menos uma conversão e soma as metas atribuídas. O painel soma essas contagens e divide visitas convertidas por visitas totais, com 0% quando o denominador é zero. Cinco visitas com duas convertidas e três metas dão 40%. A exclusão de metas pode reduzir a contagem histórica por causa das chaves estrangeiras existentes.
+
+Os nomes públicos são Instagram, Google, WhatsApp, Direto e Outros. O painel não retorna UTMs livres, UUIDs nem valores financeiros. As funções usam nomes qualificados e caminho de pesquisa vazio. O esquema privado continua fora da API, com RLS e sem permissões diretas. Use apenas identificadores públicos de campanha. Os filtros não detectam toda informação pessoal possível.
+
+UUID, validação de tamanho e idempotência limitam repetições e entradas indevidas. A medição é indicativa. Um cliente pode fabricar novos UUIDs, manipular a origem ou atribuir uma meta própria a um UUID conhecido. Não há prova de identidade da visita nem limite distribuído de requisições. Avalie limites de tráfego na infraestrutura e na Data API antes de exposição pública. O código de analytics não coleta IP ou fingerprint.
+
+### Validação
+
+Execute `node --test tests/analytics.test.mjs tests/utm.test.mjs` para os testes isolados. Para a integração, use uma base descartável com as migrações aplicadas e não a base definitiva. Comece com o painel vazio. Abra cinco abas independentes sem vínculo entre elas, com e sem UTMs. Recarregue uma aba, crie duas metas nela e uma em outra. Confira os totais 5, 2, 3 e 40%. Verifique também a repetição de conversão, a recusa de uma meta de outra sessão autenticada e o bloqueio das tabelas privadas. Descarte o ambiente de teste ao terminar.

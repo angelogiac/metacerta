@@ -57,3 +57,10 @@ export function captureFirstTouch(search: string, browser: Pick<Window, "session
     return null;
   }
 }
+
+export function validateUtms(input: unknown) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const values = input as Record<string, unknown>;
+  const { utms } = attribution(field => values[field]);
+  return Object.keys(utms).length === Object.keys(values).length ? utms : null;
+}

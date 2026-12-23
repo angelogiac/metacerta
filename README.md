@@ -82,7 +82,7 @@ Para testar, rode `npm run dev` e abra `http://localhost:3000/?utm_source=teste&
 
 Ao montar em `/`, o componente `UtmCapture` lê a consulta da URL no navegador. A página permanece estática. A primeira entrada na landing page define a origem da aba, mesmo quando direta. Entrar diretamente no painel ou no cadastro não inicia a captura.
 
-A chave `metacerta:first-touch:v1` no `sessionStorage` guarda um objeto `FirstTouch` com `kind` igual a `campaign` ou `direct` e um objeto `utms`. A função `readFirstTouch` de `src/lib/utm.ts` revalida o registro para leitura posterior. Não há envio de eventos ou gravação no Supabase.
+A chave `metacerta:first-touch:v1` no `sessionStorage` guarda um objeto `FirstTouch` com `kind` igual a `campaign` ou `direct` e um objeto `utms`. A função `readFirstTouch` de `src/lib/utm.ts` revalida o registro para leitura posterior. A origem acompanha a visita descrita na [documentação de analytics](docs/database.md#visitas-e-conversoes).
 
 - Só são aceitos `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` e `utm_term`, em minúsculas. Basta um campo válido. Campos duplicados são descartados por inteiro, sem afetar os demais. Sem campos válidos, a origem é direta.
 - O valor decodificado admite até 256 unidades UTF-16 antes da normalização. Após normalizar Unicode e espaços, aceita até 100 caracteres, começando por letra ou número. Permite acentos, espaços, ponto, sublinhado, hífen, & e +. Use %2B para um sinal de mais literal. Valores fora do limite são descartados.
