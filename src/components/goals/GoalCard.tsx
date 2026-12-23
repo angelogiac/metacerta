@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ArrowUpRight, House, Plane, ShieldCheck, Target } from "lucide-react";
 import { formatAmount, categories as labels, type Goal } from "../../lib/goals";
-import type { Savings } from "../../lib/savings";
+import { ProgressBar } from "../ui/ProgressBar";
+import { calculateProgress, type Savings } from "../../lib/savings";
 
 const categories = {
   other: { Icon: Target, color: "bg-purple-100 text-purple-800" },
@@ -11,7 +12,8 @@ const categories = {
 };
 
 export function GoalCard({ goal, detail = false }: { goal: Goal & { savings: Savings }; detail?: boolean }) {
-  const { remaining, monthly, months, status } = goal.savings;
+  const { saved, remaining, monthly, months, status } = goal.savings;
+  const { percent, excess } = calculateProgress(saved, goal.target_amount_cents);
   const term = {
     completed: "Meta atingida!",
     expired: "Prazo expirado",
@@ -35,11 +37,19 @@ export function GoalCard({ goal, detail = false }: { goal: Goal & { savings: Sav
           )}
         </Heading>
       </div>
-      <div className="mt-7 mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-sm text-muted">Valor objetivo</p>
-          <p className="text-xl font-semibold tracking-tight">R$ {formatAmount(goal.target_amount_cents)}</p>
+      <div className="my-5">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-sm text-muted">Valor acumulado</p>
+            <p className="text-2xl font-bold tracking-tight wrap-anywhere">R$ {formatAmount(saved)}</p>
+          </div>
+          <strong className="text-lg text-action tabular-nums">{percent.toLocaleString("pt-BR")}%</strong>
         </div>
+        <p className="mt-1 mb-3 text-sm text-muted wrap-anywhere">Objetivo de R$ {formatAmount(goal.target_amount_cents)}</p>
+        <ProgressBar value={percent} label={`Progresso da meta ${goal.name}`} />
+        {excess > BigInt(0) && (
+          <p className="mt-2 text-sm font-semibold text-action wrap-anywhere">Excedente de R$ {formatAmount(excess)}</p>
+        )}
       </div>
       <div className={`rounded-xl p-4 ${monthly === null ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-action"}`}>
         {status === "completed" && <p className="mb-1 font-bold">Meta atingida!</p>}
@@ -53,10 +63,9 @@ export function GoalCard({ goal, detail = false }: { goal: Goal & { savings: Sav
       <dl className="mt-5 space-y-3 border-t border-line pt-5 text-sm">
         {[
           ["Categoria", labels[category]],
-          ["Valor acumulado", `R$ ${formatAmount(goal.savings.saved)}`],
           ["Valor restante", `R$ ${formatAmount(remaining)}`],
           ["Data limite", goal.deadline.split("-").reverse().join("/")],
-          ["Prazo restante", term],
+          ...(monthly !== null && status !== "completed" ? [["Prazo restante", term]] : []),
         ].map(([label, value]) => (
           <div key={label} className="flex flex-wrap justify-between gap-x-2">
             <dt className="text-muted">{label}</dt>

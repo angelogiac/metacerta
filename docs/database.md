@@ -143,3 +143,15 @@ git diff --check
 O teste com `--write` cria duas contas anônimas e limpa os registros financeiros de teste. As contas permanecem no Auth. O teste de histórico simula respostas da API para conferir paginação e falhas.
 
 Com `npm run dev`, abra uma meta vazia. Registre dois aportes no mesmo dia, um sem descrição, e outro com data anterior. Confira o saldo, o valor restante e a economia mensal antes de recarregar. Verifique a ordem após recarregar e navegue entre páginas ao ultrapassar dez registros. Repita em largura de celular e confira que outra sessão não vê a meta.
+
+## Progresso das metas
+
+O painel e os detalhes usam o mesmo `GoalCard`. A função `calculateProgress` em `src/lib/savings.ts` recebe o saldo de todos os aportes e o objetivo em centavos. O histórico paginado não limita esse saldo. A revalidação existente após o aporte atualiza as duas telas sem consulta adicional para o percentual e sem armazená-lo no banco.
+
+O percentual equivale a (acumulado ÷ objetivo) × 100. Para obter duas casas decimais, multiplicamos o saldo por 10.000, somamos metade do objetivo e dividimos pelo objetivo com aritmética inteira em `BigInt`. Isso arredonda para o centésimo de ponto percentual mais próximo. Só o resultado limitado é convertido para `number`. Objetivos não positivos ou fora dos inteiros seguros e saldos negativos geram `RangeError`.
+
+Enquanto faltar pelo menos um centavo, o máximo exibido é 99,99%. Ao atingir o objetivo, a barra marca 100% e os valores restante e mensal ficam zerados, inclusive após o prazo. O excedente é a diferença positiva entre saldo e objetivo. Metas vencidas incompletas mantêm o progresso e o valor restante, sem projeção mensal.
+
+A barra usa `role="progressbar"`, nome da meta, limites 0 e 100, valor numérico e percentual em português. O texto visível comunica o progresso sem depender de cor ou animação.
+
+Execute `node --test tests/progress.test.mjs tests/savings.test.mjs` para verificar os percentuais, o arredondamento, os limites numéricos e a situação em relação ao prazo. Para reproduzir no navegador, crie uma meta de R$ 35.000 e registre aportes de R$ 20.250, R$ 14.750 e R$ 2.000. Confira 57,86%, conclusão e excedente nas duas telas.

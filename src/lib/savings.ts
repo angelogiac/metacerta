@@ -15,6 +15,19 @@ export function addContribution(total: bigint, cents: number) {
   return total + BigInt(cents);
 }
 
+export function calculateProgress(saved: bigint, targetCents: number) {
+  if (!Number.isSafeInteger(targetCents) || targetCents <= 0 || typeof saved !== "bigint" || saved < BigInt(0)) {
+    throw new RangeError("Valores inv?lidos para o progresso");
+  }
+
+  const target = BigInt(targetCents);
+  if (saved >= target) return { percent: 100, excess: saved - target };
+
+  // Arredonda em cent?simos de ponto percentual. S? o saldo real pode concluir a meta.
+  const hundredths = (saved * BigInt(10000) + target / BigInt(2)) / target;
+  return { percent: Math.min(Number(hundredths), 9999) / 100, excess: BigInt(0) };
+}
+
 export function calculateSavings(
   goal: Pick<Goal, "target_amount_cents" | "deadline">,
   saved = BigInt(0),
