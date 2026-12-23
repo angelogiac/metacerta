@@ -1,5 +1,6 @@
 "use client";
 
+import { visitId } from "../../lib/analytics";
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle, Target } from "lucide-react";
@@ -33,7 +34,7 @@ export function GoalForm() {
     setError("");
     try {
       await ensureVisitor();
-      const response = await createGoal(values);
+      const response = await createGoal(values, visitId());
       if (response.id) setId(response.id);
       else setError(response.error ?? "Não foi possível confirmar o cadastro.");
     } catch {
