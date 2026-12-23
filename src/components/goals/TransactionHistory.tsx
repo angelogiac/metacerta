@@ -1,3 +1,4 @@
+import { QueryError } from "../ui/QueryError";
 import Link from "next/link";
 import { ArrowDownLeft } from "lucide-react";
 import { formatAmount } from "../../lib/goals";
@@ -18,9 +19,7 @@ export async function TransactionHistory({ goalId, pageParam }: Props) {
       className="mt-5 scroll-mt-5 rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-6">
       <h2 id="history-title" className="text-lg font-semibold tracking-tight">Histórico de movimentações</h2>
       {!result ? (
-        <p role="alert" className="mt-3 text-sm">
-          Não foi possível carregar o histórico. <a className={link} href={`/metas/${goalId}?pagina=${page}`}>Tentar novamente</a>
-        </p>
+        <QueryError message="Não foi possível carregar o histórico." />
       ) : result.outOfRange ? (
         <Link className={link} href={href(1)}>Página indisponível. Voltar ao início do histórico</Link>
       ) : (

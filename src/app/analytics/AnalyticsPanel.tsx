@@ -1,3 +1,4 @@
+import { QueryError } from "../../components/ui/QueryError";
 import { ChartColumn, Goal, MousePointerClick, Target } from "lucide-react";
 import { rate, totals, type Channel } from "../../lib/analytics";
 
@@ -48,10 +49,7 @@ export function AnalyticsPanel({ rows }: { rows: Channel[] | null }) {
         <p className="mt-2 text-muted">Todo o período · Cada sessão com pelo menos uma meta atribuída conta como uma visita convertida.</p>
       </div>
       {!rows ? (
-        <div role="alert" className={panel}>
-          Não foi possível consultar os indicadores.{" "}
-          <form className="inline"><button className="font-semibold text-action underline">Tentar novamente</button></form>
-        </div>
+        <QueryError message="Não foi possível consultar os indicadores." />
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -2,6 +2,7 @@
 
 import { after } from "next/server";
 import { isVisitId } from "../../../lib/analytics";
+import { analyticsWriter } from "../../../lib/supabase/analytics-writer";
 import { recordConversion } from "../../../lib/supabase/conversions";
 import { revalidatePath } from "next/cache";
 import { validateGoal } from "../../../lib/goals";
@@ -14,12 +15,16 @@ export async function createGoal(form: FormData, visit?: string | null) {
   if (!client) return { error: "Sessão indisponível. Recarregue a página." };
 
   const { data, error } = await client.from("goals")
-    .insert(result.data).select("id").single();
-  if (error) return { error: "Não foi possível salvar a meta. Confira o painel antes de tentar novamente." };
+    .insert(result.data).select("id,user_id").single().retry(false);
+  if (error || !data?.id) return { error: "Não foi possível confirmar a meta. Confira o painel antes de tentar novamente." };
 
   if (isVisitId(visit)) {
-    after(async () => {
-      await recordConversion(client, data.id, visit);
+    const writer = await analyticsWriter(visit).catch(() => null);
+    if (writer) after(async () => {
+      const recorded = await recordConversion(writer.client, {
+        p_goal: data.id, p_visit: visit, p_owner: data.user_id, ...writer.proof,
+      });
+      if (!recorded) console.warn("Conversão não confirmada após as tentativas de registro.");
     });
   }
 

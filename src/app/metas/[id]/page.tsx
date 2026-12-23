@@ -1,3 +1,4 @@
+import { QueryError } from "../../../components/ui/QueryError";
 import { TransactionHistory } from "../../../components/goals/TransactionHistory";
 import { notFound } from "next/navigation";
 import { GoalCard } from "../../../components/goals/GoalCard";
@@ -11,7 +12,7 @@ export default async function GoalDetails({ params, searchParams }: PageProps<"/
   const { id } = await params;
   if (!isGoalId(id)) notFound();
   const goals = await readGoals(id);
-  if (!goals) return <p role="alert">Não foi possível consultar a meta. Recarregue a página.</p>;
+  if (!goals) return <QueryError title="Detalhes da meta" message="Não foi possível consultar a meta." />;
   if (!goals.length) notFound();
 
   const { pagina } = await searchParams;

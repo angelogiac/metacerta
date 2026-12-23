@@ -1,4 +1,4 @@
-export const visitKey = "metacerta:visit:v1";
+export const visitKey = "metacerta:visit:v2";
 
 export function isVisitId(value: unknown): value is string {
   return typeof value === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);

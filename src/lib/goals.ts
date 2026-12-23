@@ -70,7 +70,7 @@ export function validateGoal(form: FormData, now = new Date()) {
   const amount = parseAmount(field("amount"));
   const deadline = field("deadline");
 
-  if (!name || name.length > 80 || name.includes("\0"))
+  if (!/[\p{L}\p{N}\p{S}\p{P}]/u.test(name) || name.length > 80 || /\p{Cc}/u.test(name))
     return { error: "Informe um nome de até 80 caracteres.", field: "name" } as const;
   if (!Object.hasOwn(categories, category))
     return { error: "Selecione uma categoria.", field: "category" } as const;

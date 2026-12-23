@@ -3,6 +3,30 @@ import assert from "node:assert/strict";
 import { channels, isVisitId, visitId, totals, rate } from "../src/lib/analytics.ts";
 import { validateUtms } from "../src/lib/utm.ts";
 import { recordConversion } from "../src/lib/supabase/conversions.ts";
+import { analyticsProof } from "../src/lib/analytics-proof.ts";
+import { randomBytes } from "node:crypto";
+
+const conversion = {
+  p_goal: crypto.randomUUID(), p_visit: crypto.randomUUID(), p_owner: crypto.randomUUID(),
+  p_binding: randomBytes(32).toString("hex"), p_origin: randomBytes(32).toString("hex"),
+};
+
+test("o vínculo depende do navegador e da visita, o limite depende da origem e da hora", () => {
+  const key = randomBytes(32).toString("hex");
+  const seed = randomBytes(32).toString("hex");
+  const id = crypto.randomUUID();
+  const proof = analyticsProof(key, id, seed, "192.0.2.1", 0);
+  const other = analyticsProof(key, crypto.randomUUID(), seed, "192.0.2.1", 1);
+  assert.notEqual(proof.p_binding, other.p_binding);
+  assert.equal(proof.p_origin, other.p_origin);
+  assert.notEqual(proof.p_binding, analyticsProof(key, id, other.p_binding, "192.0.2.1", 0).p_binding);
+  const later = analyticsProof(key, id, seed, "192.0.2.1", 3600000);
+  assert.equal(proof.p_binding, later.p_binding);
+  assert.notEqual(proof.p_origin, later.p_origin);
+  assert.equal(analyticsProof(key, id, seed, "untrusted"), null);
+  assert.equal(analyticsProof(key, id, "", "::1"), null);
+  assert.equal(analyticsProof("", id, seed, "::1"), null);
+});
 
 test("cinco visitas, duas convertidas e três metas resultam em 40%", () => {
   const counts = totals([
@@ -58,15 +82,25 @@ test("repete apenas a conversão se a visita ainda não chegou", async () => {
   const calls = [];
   const client = { rpc(name, args) {
     calls.push([name, args]);
-    return { abortSignal: () => ({ data: calls.length === 2 }) };
+    return { abortSignal: () => ({ retry: () => ({ data: calls.length === 2 ? true : null }) }) };
   } };
-  assert.equal(await recordConversion(client, "goal", "visit"), true);
-  assert.deepEqual(calls, Array(2).fill(["record_conversion", { p_goal: "goal", p_visit: "visit" }]));
+  assert.equal(await recordConversion(client, conversion), true);
+  assert.deepEqual(calls, Array(2).fill(["record_conversion", conversion]));
+});
+
+test("recusa definitiva de conversão não dispara novas tentativas", async () => {
+  let calls = 0;
+  const client = { rpc() {
+    calls++;
+    return { abortSignal: () => ({ retry: () => ({ data: false }) }) };
+  } };
+  assert.equal(await recordConversion(client, conversion), false);
+  assert.equal(calls, 1);
 });
 
 test("falha de analytics é limitada e não propaga erro", async () => {
   let n = 0;
   const client = { rpc() { n++; throw new Error("offline"); } };
-  assert.equal(await recordConversion(client, "goal", "visit"), false);
+  assert.equal(await recordConversion(client, conversion), false);
   assert.equal(n, 3);
 });
