@@ -67,3 +67,13 @@ O App Router do Next.js usa os arquivos em `src/app` para definir as rotas e o l
 | `npm start` | Executa localmente a versão gerada pelo build. |
 | `node --test tests/goals.test.mjs` | Verifica a validação do cadastro sem acessar o Supabase. |
 | `node --env-file=.env.local tests/supabase.test.mjs` | Verifica o Auth e os bloqueios da Data API sem criar usuários. |
+
+## Página inicial
+
+A rota `/` apresenta o planejamento financeiro e leva diretamente ao cadastro em `/metas/nova`. Quem já tem metas pode acessar `/dashboard`. O Next.js gera a página estaticamente a partir de `src/app/page.tsx`, com título, descrição e Open Graph em português, sem depender de domínio de produção. O layout fornece o idioma pt-BR, a fonte Geist e o cabeçalho.
+
+- `ExampleGoal` ilustra uma viagem com SVG local e a barra `ProgressBar`. Dos R$ 12.000 do objetivo, R$ 7.200 representam 60%. Faltam oito parcelas de R$ 600. O exemplo não lê nem grava dados.
+- `CreateGoalLink` concentra as chamadas principal e final. O cabeçalho mantém os atalhos compartilhados. Os links usam `prefetch={false}` para evitar antecipar a navegação. Esses componentes são os pontos de integração futuros para campanhas. A página aceita UTMs sem capturá-las, persistir ou atribuir conversões.
+- A demonstração fica abaixo do texto em telas pequenas e ao lado a partir de 1024px. A lista de passos, os benefícios e o `Banner` final completam a página.
+
+Para testar, rode `npm run dev` e abra `http://localhost:3000/?utm_source=teste&utm_campaign=mc9` em uma janela privada. Confira o exemplo, use Tab para percorrer os seis links e Enter para abrir cada destino. Verifique o foco, a ausência de rolagem horizontal em 320, 390, 768, 1024 e 1440px e a ausência de cookies de sessão antes da navegação. Para validar a versão otimizada, execute `npm run build` e depois `npm run start`.
