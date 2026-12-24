@@ -84,15 +84,3 @@ test("personalização validada por lista permitida", () => {
     form.delete(field);
   }
 });
-
-test("marcos são corrigidos com o saldo, sem arredondar para cima", () => {
-  const goal = saved => row("Reserva", "2028-06-10", 100000, saved);
-  const earned = (...goals) => overview(goals).milestones.filter(([,yes])=>yes).length;
-  assert.equal(earned(), 0);
-  assert.equal(earned(goal(0)), 1);
-  assert.equal(earned(goal(24999)), 2);
-  assert.equal(earned(goal(25000)), 3);
-  assert.equal(earned(goal(75000)), 5);
-  assert.equal(earned(goal(100000), goal(110000), goal(100000)), 7);
-  assert.equal(earned(goal(50000)), 4);
-});

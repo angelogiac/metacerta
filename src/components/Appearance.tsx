@@ -12,9 +12,10 @@ export function Appearance() {
   const Icon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
   return (
     <label className="relative grid size-10 place-items-center rounded-xl border border-line focus-within:ring-2">
-      <Icon size={18} />
+      <Icon size={18} aria-hidden />
+      <span aria-hidden className="text-[10px] md:hidden">Tema</span>
       <select
-        aria-label="Aparência"
+        aria-label="Tema de aparência" title="Alterar tema"
         className="absolute inset-0 w-full cursor-pointer bg-surface opacity-0"
         value={theme}
         onChange={(e) => {
@@ -28,7 +29,7 @@ export function Appearance() {
           }
         }}
       >
-        <option value="system">Sistema</option>
+        <option value="system">Usar tema do dispositivo</option>
         <option value="light">Claro</option>
         <option value="dark">Escuro</option>
       </select>

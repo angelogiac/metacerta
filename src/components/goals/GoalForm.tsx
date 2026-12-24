@@ -9,7 +9,6 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle, Target } from "lucide-react";
 import { createGoal } from "../../app/metas/nova/actions";
 import { categories, formatAmount, parseAmount, validateGoal } from "../../lib/goals";
-import { ensureVisitor } from "../../lib/supabase/client";
 
 const input = "mt-1.5 block w-full min-w-0 rounded-xl border border-muted/80 bg-surface px-3 py-3 text-base font-normal";
 
@@ -38,17 +37,18 @@ export function GoalForm({ goal, close }: { goal?: Goal; close?: () => void }) {
     clearError();
     try {
       if (goal) {
+        values.set("version", goal.updated_at ?? "");
+        values.set("previousDeadline", goal.deadline);
         const result = await changeGoal(goal.id, "edit", values);
         if (result.error) setError(result.error);
         else close?.();
         return;
       }
-      await ensureVisitor();
       const response = await createGoal(values, visitId());
       if (response.id) setId(response.id);
       else setError(response.error ?? "Não foi possível confirmar o cadastro.");
     } catch {
-      setError("Não foi possível confirmar a gravação. Verifique a conexão e consulte o painel antes de tentar novamente.");
+      setError("Não foi possível confirmar se a meta foi salva. Verifique a conexão e consulte o painel antes de tentar novamente.");
     } finally {
       lock.current = false;
       setPending(false);
@@ -81,7 +81,7 @@ export function GoalForm({ goal, close }: { goal?: Goal; close?: () => void }) {
                 {Object.entries(categories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
             </label>
-            <label className="relative block">Valor objetivo
+            <label className="relative block">Valor total da meta
               <span className="absolute bottom-3 left-3 text-base text-muted">R$</span>
               <input required className={input + " pl-12!"} {...fieldProps("amount")} defaultValue={goal && formatAmount(goal.target_amount_cents)} inputMode="decimal" placeholder="0,00"
                 onBlur={({ target }) => {
@@ -91,6 +91,7 @@ export function GoalForm({ goal, close }: { goal?: Goal; close?: () => void }) {
             </label>
             <label className="block">Data limite
               <input required className={input} {...fieldProps("deadline")} type="date" defaultValue={goal?.deadline} />
+              <span className="mt-1 block text-xs font-normal text-muted">Escolha uma data futura. O prazo define quanto guardar por mês.</span>
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label>Prioridade<select className={input} name="priority" defaultValue={goal?.priority ?? 2}>
@@ -104,7 +105,6 @@ export function GoalForm({ goal, close }: { goal?: Goal; close?: () => void }) {
                 {Object.entries(colors).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
               </select></label>
             </div>
-            {!goal && <p className="font-normal text-muted">Sem cadastro, o acesso depende dos cookies deste navegador. Vincule seu e-mail em Conta para acessar de outros dispositivos.</p>}
             {close && <button type="button" className="control" onClick={close}>Cancelar</button>}
             {error && <p id="form-error" role="alert" className="text-red-800">{error}</p>}
             <button type="submit" className="w-full cursor-pointer rounded-xl bg-brand p-3.5 text-base text-white hover:bg-action disabled:cursor-wait disabled:opacity-75">

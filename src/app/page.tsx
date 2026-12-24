@@ -1,7 +1,7 @@
 import { UtmCapture } from "./UtmCapture";
 import type { Metadata } from "next";
 import { LandingMotion } from "./LandingMotion";
-import Link from "next/link";
+import { FinancialLink } from "../components/AccountNavigation";
 import { ArrowRight, Calculator, ChartNoAxesColumnIncreasing, CircleCheck, Plane, Target } from "lucide-react";
 import { Banner } from "../components/ui/Banner";
 import { ProgressBar } from "../components/ui/ProgressBar";
@@ -17,12 +17,12 @@ export const metadata: Metadata = {
 
 function CreateGoalLink({ final = false }: { final?: boolean }) {
   return (
-    <Link href="/metas/nova" prefetch={false}
+    <FinancialLink href="/metas/nova"
       className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 py-3 font-semibold ${final
         ? "bg-accent text-brand hover:bg-emerald-300 focus-visible:outline-white"
         : "bg-action text-white hover:bg-brand"}`}>
       {final ? "Criar minha meta" : "Criar minha primeira meta"} <ArrowRight size={18} />
-    </Link>
+    </FinancialLink>
   );
 }
 
@@ -85,7 +85,7 @@ function ExampleGoal() {
         <ProgressBar value={60} label="Progresso da viagem de exemplo" />
         <p className="mt-2 text-sm text-muted">Objetivo de R$ 12.000,00</p>
         <div className="mt-5 rounded-xl bg-emerald-50 p-4 text-action">
-          <p className="text-sm font-medium">Economia mensal necessária</p>
+          <p className="text-sm font-medium">Valor a guardar por mês</p>
           <p className="text-xl font-bold">
             <span data-monthly className="inline-block min-w-[6em]">R$ 600,00</span>{" "}
             <span className="inline-block text-sm font-normal">por 8 meses</span>
@@ -97,9 +97,9 @@ function ExampleGoal() {
 }
 
 const steps = [
-  { icon: Target, title: "Defina sua meta", text: "Escolha o que quer conquistar, o valor e a data limite." },
+  { icon: Target, title: "Defina sua meta", text: "Entre ou crie sua conta. Escolha o que quer conquistar, o valor e a data limite." },
   { icon: Calculator, title: "Veja quanto guardar", text: "O MetaCerta divide o valor que falta pelos meses disponíveis." },
-  { icon: ChartNoAxesColumnIncreasing, title: "Acompanhe sua evolução", text: "Registre cada aporte e veja a estimativa mensal se ajustar." },
+  { icon: ChartNoAxesColumnIncreasing, title: "Acompanhe sua evolução", text: "Registre o dinheiro que você guardou como um aporte e veja a estimativa mensal mudar." },
 ];
 
 export default function Home() {
@@ -116,7 +116,7 @@ export default function Home() {
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 max-sm:flex-col max-sm:items-stretch">
             <CreateGoalLink />
-            <Link href="/dashboard" prefetch={false} className="py-3 text-center font-semibold hover:underline">Acessar meu painel</Link>
+            <FinancialLink href="/dashboard" className="py-3 text-center font-semibold hover:underline">Acessar meu painel</FinancialLink>
           </div>
         </div>
         <ExampleGoal />

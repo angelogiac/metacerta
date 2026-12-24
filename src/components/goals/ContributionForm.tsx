@@ -49,7 +49,7 @@ export function ContributionForm({ goalId }: { goalId: string }) {
         close();
       }
     } catch {
-      setError("Falha de conexão. Confira o saldo antes de reenviar o aporte.");
+      setError("Falha de conexão. Confira o histórico antes de reenviar o aporte.");
     } finally {
       lock.current = false;
       setPending(false);
@@ -77,7 +77,7 @@ export function ContributionForm({ goalId }: { goalId: string }) {
         {date && (
           <form method="post" aria-busy={pending} noValidate onSubmit={submit} className="mt-3 rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-6">
             <fieldset disabled={pending} className="min-w-0 space-y-4 text-sm font-semibold">
-              <p className="font-normal text-muted">Registre quanto você economizou. Nenhuma transferência bancária será feita.</p>
+              <p className="font-normal text-muted">Informe quanto você já guardou para esta meta. O registro atualiza o saldo sem transferir dinheiro.</p>
               <label className="block">Valor do aporte (R$)
                 <input className={input} {...fieldProps("amount")} inputMode="decimal" required placeholder="0,00"
                   onBlur={({ target }) => {
@@ -85,7 +85,7 @@ export function ContributionForm({ goalId }: { goalId: string }) {
                     if (cents) target.value = formatAmount(cents);
                   }} />
               </label>
-              <label className="block">Data da movimentação
+              <label className="block">Data do aporte
                 <input className={input} type="date" {...fieldProps("occurred_on")} required defaultValue={date} max={date} />
               </label>
               <label className="block">Descrição (opcional)

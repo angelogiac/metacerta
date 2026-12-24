@@ -25,6 +25,7 @@ export type Goal = {
   icon?: keyof typeof icons;
   color?: keyof typeof colors;
   created_at?: string;
+  updated_at?: string;
   name: string;
   category: keyof typeof categories;
   target_amount_cents: number;

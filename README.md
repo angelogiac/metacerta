@@ -1,6 +1,6 @@
 # MetaCerta
 
-Aplicação web para acompanhamento de metas financeiras. Cadastre uma meta em `/metas/nova` e consulte suas metas em `/dashboard`. Use o mesmo navegador e preserve os cookies para manter o acesso anônimo.
+A landing page é pública. Entre ou crie uma conta em `/conta`. Após confirmar o e-mail, abra `/dashboard` para criar e acompanhar metas.
 
 ## Organização e análise
 
@@ -10,11 +10,11 @@ A ordenação e os filtros ficam no armazenamento local deste navegador por usu�
 
 A análise usa os aportes agrupados por data. O saldo inicial de uma janela inclui os aportes anteriores. O gráfico em degraus mostra o saldo observado, inclusive excedentes. A linha pontilhada usa uma divisão linear entre criação e prazo com o objetivo atual. Ela não representa rendimento, histórico de planos anteriores ou promessa de rentabilidade. O plano é omitido com aportes anteriores à criação ou sem período válido. Use o controle abaixo do gráfico com as setas para consultar datas. A distribuição por categoria usa o dinheiro acumulado.
 
-As conquistas são recalculadas com os dados existentes. Uma correção ou exclusão pode bloquear novamente um marco. O navegador guarda por usuário quais avisos já mostrou, mesmo após uma reversão. Apagar o armazenamento ou acessar em outro dispositivo pode repetir avisos. O total restante soma a falta de cada meta, sem compensar com sobras de outras. As vencidas incompletas entram no restante e ficam fora do total mensal e dos próximos vencimentos.
+O total restante soma a falta de cada meta, sem compensar com sobras de outras. As vencidas incompletas entram no restante e ficam fora do total mensal e dos próximos vencimentos.
 
-## Conta e acesso anônimo
+## Conta e acesso financeiro
 
-A rota `/conta` usa o Supabase Auth. Para habilitar todas as operações, consulte [preparação do banco e dos e-mails](docs/database.md#evolução-do-produto). Uma sessão anônima pode vincular e-mail e definir a senha após a confirmação. A conta conserva seu identificador. Se o endereço já for de outra pessoa ou de outra conta sua, não há transferência automática. Sair de uma sessão temporária sem vinculá-la pode tornar seus dados inacessíveis.
+A rota `/conta` usa o Supabase Auth. Para habilitar todas as operações, consulte [preparação do banco e dos e-mails](docs/database.md#evolução-do-produto). Somente contas permanentes confirmadas podem acessar as funções financeiras. Uma sessão anônima antiga pode vincular e-mail e definir a senha após a confirmação. A conta conserva seu identificador. Se o endereço já for de outra pessoa ou de outra conta sua, não há transferência automática. Sair de uma sessão temporária sem vinculá-la pode tornar seus dados inacessíveis.
 
 ## Registrar aporte
 
@@ -51,9 +51,9 @@ Abra [localhost:3000](http://localhost:3000) ou o endereço indicado pelo termin
 
 ## Acesso pela rede local em desenvolvimento
 
-Prefira `http://localhost:3000` no computador. Para testar pelo endereço de rede, defina `METACERTA_DEV_HOST` no `.env.local` com o IP exibido em Network por `npm run dev`, sem protocolo nem porta. Reinicie o servidor e atualize essa variável se o IP mudar. Use apenas em rede confiável. O Next.js usa esse host para autorizar recursos de desenvolvimento como o HMR.
+Use `http://localhost:3000` para autenticação local. Os IPs privados das interfaces da máquina são detectados ao iniciar o servidor de desenvolvimento. Reinicie após mudar de rede. Use `METACERTA_DEV_HOST` somente para um hostname adicional confiável. Não transmita credenciais por HTTP na rede.
 
-Mantenha o mesmo endereço durante o teste. O navegador separa os cookies de localhost e do IP, portanto cada um pode ter uma sessão anônima diferente.
+Mantenha o mesmo endereço durante o teste. O navegador separa os cookies de localhost e do IP, portanto cada um pode ter uma sessão diferente.
 
 ## Supabase
 
@@ -90,7 +90,7 @@ A rota `/` apresenta o planejamento financeiro e leva diretamente ao cadastro em
 - `CreateGoalLink` concentra as chamadas principal e final. O cabeçalho mantém os atalhos compartilhados. Os links usam `prefetch={false}` para evitar antecipar a navegação. A captura da origem ocorre na entrada da página, independentemente do CTA.
 - A demonstração fica abaixo do texto em telas pequenas e ao lado a partir de 1024px. A lista de passos, os benefícios e o `Banner` final completam a página.
 
-Para testar, rode `npm run dev` e abra `http://localhost:3000/?utm_source=teste&utm_campaign=mc9` em uma janela privada. Confira o exemplo, use Tab para percorrer os seis links e Enter para abrir cada destino. Verifique o foco, a ausência de rolagem horizontal em 320, 390, 768, 1024 e 1440px e que a visita não cria uma conta no Supabase Auth. Para validar a versão otimizada, execute `npm run build` e depois `npm run start`.
+Para testar, rode `npm run dev` e abra `http://localhost:3000/?utm_source=teste&utm_campaign=mc9` em uma janela privada. Confira o exemplo, use Tab para percorrer os links e Enter para abrir cada destino. Verifique o foco, a ausência de rolagem horizontal em 320, 390, 768, 1024 e 1440px e que a visita não cria uma conta no Supabase Auth. Para validar a versão otimizada, execute `npm run build` e depois `npm run start`.
 
 ## Segurança de analytics
 

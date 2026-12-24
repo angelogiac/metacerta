@@ -147,23 +147,9 @@ export function overview(goals: Row[]) {
   const open = goals.filter(active).sort((a, b) => a.deadline.localeCompare(b.deadline));
   const completed = goals.filter((g) => g.savings.status === "completed").length;
   const total = (fn: (g: Row) => number | bigint) => goals.reduce((v, g) => v + BigInt(fn(g)), BigInt(0));
-  const milestones = [
-    ["Primeira meta", goals.length > 0],
-    ["Primeiro aporte", goals.some((g) => g.savings.saved > BigInt(0))],
-    ...[25, 50, 75].map(
-      (n) =>
-        [
-          n + "% de uma meta",
-          goals.some((g) => g.savings.saved * BigInt(100) >= BigInt(n) * BigInt(g.target_amount_cents)),
-        ] as const,
-    ),
-    ["Meta concluída", completed > 0],
-    ["Três metas concluídas", completed >= 3],
-  ] as const;
   return {
     open,
     completed,
-    milestones,
     saved: total((g) => g.savings.saved),
     target: total((g) => g.target_amount_cents),
     remaining: total((g) => g.savings.remaining),

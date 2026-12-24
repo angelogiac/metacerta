@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { UserRound } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "../../lib/supabase/client";
+import { permanent } from "../../lib/supabase/session";
 
 const titles = {
   login: "Entrar",
   signup: "Criar conta",
   link: "Vincular e-mail",
-  reset: "Recuperar acesso",
+  reset: "Recuperar senha",
   profile: "Meu perfil",
   password: "Definir senha",
   code: "Confirmar e-mail",
-  logout: "Encerrar sessão",
+  logout: "Sair da conta",
 };
 type Mode = keyof typeof titles;
 type Challenge = "email_change" | "signup" | "recovery";
@@ -25,12 +27,16 @@ function deliveryFailure(status?: number) {
 }
 
 export default function Account() {
+  const router = useRouter();
+  const [navigating, navigate] = useTransition();
+  const dashboard = () => navigate(() => router.replace("/dashboard"));
   const [user, identify] = useState<User | null>(null);
   const [mode, select] = useState<Mode>("login");
   const [challenge, verify] = useState<Challenge>("signup");
   const [address, remember] = useState("");
   const [notice, tell] = useState("");
-  const [busy, wait] = useState(true);
+  const [busy, wait] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [cooldown, setCooldown] = useState(false);
   const token = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -46,18 +52,21 @@ export default function Account() {
       const client = createClient();
       const { data, error } = await client.auth.getSession();
       if (error) throw error;
+      if (!mounted) return;
       const result = data.session ? await client.auth.getUser() : null;
       if (result?.error) throw result.error;
       if (!mounted) return;
       const current = result?.data.user ?? null;
       identify(current);
       select(current?.is_anonymous ? "link" : current ? "profile" : "login");
-      wait(false);
+      setLoading(false);
     }
+    const timeout = setTimeout(() => { if (mounted) fail(true); }, 18000);
     load().catch(() => {
       if (mounted) fail(true);
-    });
+    }).finally(() => clearTimeout(timeout));
     return () => {
+      clearTimeout(timeout);
       mounted = false;
     };
   }, []);
@@ -69,7 +78,7 @@ export default function Account() {
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || lock.current) return;
+    if (busy || navigating || lock.current) return;
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
@@ -77,7 +86,10 @@ export default function Account() {
     lock.current = true;
     wait(true);
     tell("");
+    const name = String(form.get("name") ?? "").trim();
     try {
+      if ((mode === "profile" || mode === "signup") && (!name || name.length > 80 || !/[\p{L}\p{N}]/u.test(name)))
+        return tell("Informe seu nome, com até 80 caracteres.");
       const { auth } = createClient();
       const session = await auth.getSession();
       if (session.error || session.data.session?.user.id !== user?.id)
@@ -89,22 +101,23 @@ export default function Account() {
         return;
       }
       if (mode === "login" && !user) {
-        const { error } = await auth.signInWithPassword({ email, password });
-        if (error) return tell("Confira o e-mail, a senha e a confirmação do cadastro.");
-        location.replace("/dashboard");
+        const { data, error } = await auth.signInWithPassword({ email, password });
+        if (error?.name === "AuthRetryableFetchError") throw error;
+        if (error || !permanent(data.user)) return tell("Confira o e-mail, a senha e a confirmação do cadastro.");
+        dashboard();
         return;
       }
       if (mode === "profile" && user && !anonymous) {
-        const { error } = await auth.updateUser({ data: { full_name: String(form.get("name")).trim() } });
+        const { error } = await auth.updateUser({ data: { full_name: name } });
         if (error) throw error;
-        identify((await auth.getUser()).data.user);
-        return tell("Nome atualizado.");
+        dashboard();
+        return;
       }
       if (mode === "password" && user?.email_confirmed_at && !anonymous) {
         const { error } = await auth.updateUser({ password });
         if (error)
           return tell("Não foi possível atualizar a senha. Use uma senha diferente ou entre novamente.");
-        location.replace("/dashboard");
+        dashboard();
         return;
       }
       if (mode === "code") {
@@ -123,15 +136,21 @@ export default function Account() {
           type: challenge,
           token: String(form.get("token")).trim(),
         });
-        if (error || !data.user) {
+        if (error?.name === "AuthRetryableFetchError") throw error;
+        if (error || !data.user || !data.session) {
           if (token.current) token.current.value = "";
           return tell(error?.status === 429 ? "Muitas tentativas. Aguarde antes de tentar novamente." :
             "Código inválido ou expirado. Confira a mensagem mais recente ou solicite outro código.");
         }
         if (user && data.user.id !== user.id) return tell("A sessão mudou. Confira sua conta.");
+        if (challenge === "signup") {
+          if (!permanent(data.user)) return tell("Não foi possível confirmar a conta. Entre novamente.");
+          dashboard();
+          return;
+        }
         identify(data.user);
-        goto(challenge === "signup" ? "profile" : "password");
-        tell("E-mail confirmado.");
+        goto("password");
+        tell("Código confirmado. Defina sua nova senha.");
         return;
       }
       if (mode === "link" && anonymous) {
@@ -143,10 +162,10 @@ export default function Account() {
           );
         verify("email_change");
       } else if (mode === "signup" && !user) {
-        const { data, error } = await auth.signUp({ email, password });
+        const { data, error } = await auth.signUp({ email, password, options: { data: { full_name: name } } });
         if (error) return tell(deliveryFailure(error.status));
-        if (data.session) {
-          location.replace("/dashboard");
+        if (data.session && permanent(data.user)) {
+          dashboard();
           return;
         }
         verify("signup");
@@ -158,7 +177,7 @@ export default function Account() {
       remember(email);
       setCooldown(true);
       goto("code");
-      tell("Se o endereço for elegível, você receberá um código. Confira também o spam.");
+      tell("Use o código do e-mail mais recente. Se ele não chegar, confira o endereço e a pasta de spam.");
     } catch {
       tell("Não foi possível concluir. Confira sua conexão e aguarde antes de tentar novamente.");
     } finally {
@@ -175,6 +194,8 @@ export default function Account() {
         </button>
       </p>
     );
+  if (loading) return <p role="status">Verificando sessão…</p>;
+  const submitLabels = { ...titles, profile: "Salvar nome", logout: "Confirmar saída", reset: "Enviar código", code: "Confirmar código", password: "Salvar nova senha" };
   const alternate: Mode[] = user
     ? anonymous
       ? ["link", "logout"]
@@ -183,10 +204,12 @@ export default function Account() {
   return (
     <section className="panel tools mx-auto max-w-md">
       <UserRound aria-hidden className="mb-4 size-10 rounded-xl bg-emerald-100 p-2 text-action" />
-      <h1 className="text-2xl font-semibold">{titles[mode]}</h1>
+      <h1 className="text-2xl font-semibold">{mode === "code" && challenge === "recovery" ? "Confirmar código" : titles[mode]}</h1>
+      {mode === "signup" && <p className="mt-2 text-sm text-muted">Depois do cadastro, confirme seu e-mail com o código que enviaremos.</p>}
+      {mode === "reset" && <p className="mt-2 text-sm text-muted">Informe o e-mail da sua conta. Use o código recebido para criar uma nova senha.</p>}
       {anonymous && (
         <p className="mt-3 text-sm text-muted">
-          Você usa uma sessão temporária. Confirme um e-mail livre para manter suas metas. Entrar em outra
+          Você usa uma sessão temporária. Confirme um e-mail ainda não cadastrado para manter suas metas. Entrar em outra
           conta exige sair desta sessão e não transfere os dados.
         </p>
       )}
@@ -194,26 +217,27 @@ export default function Account() {
         <p className="mt-4">
           {anonymous
             ? "Ao sair sem vincular um e-mail, você perderá o acesso às metas desta sessão."
-            : "Deseja sair neste navegador?"}
+            : "Deseja sair da conta neste navegador? Suas metas continuarão salvas."}
         </p>
       )}
       {mode === "profile" && <p className="mt-2 wrap-anywhere">{user?.email}</p>}
       {["signup", "password"].includes(mode) && (
-        <p className="mt-2 text-sm text-muted">Use pelo menos 8 caracteres.</p>
+        <p className="mt-2 text-sm text-muted">Use pelo menos 8 caracteres na senha.</p>
       )}
       <form method="post" key={mode} onSubmit={submit} className="mt-5">
-        <fieldset disabled={busy} className="min-w-0 space-y-4">
+        <fieldset disabled={busy || navigating} className="min-w-0 space-y-4">
           {["login", "signup", "link", "reset"].includes(mode) && (
             <label>
               E-mail
               <input name="email" type="email" autoComplete="email" required />
             </label>
           )}
-          {mode === "profile" && (
+          {(mode === "profile" || mode === "signup") && (
             <label>
               Nome
               <input
                 name="name"
+                autoComplete="name"
                 maxLength={80}
                 required
                 defaultValue={String(user?.user_metadata.full_name ?? "")}
@@ -222,13 +246,13 @@ export default function Account() {
           )}
           {mode === "code" && (
             <label>
-              Código enviado para {address}
+              Código de confirmação para {address}
               <input ref={token} type="password" name="token" required inputMode="numeric" autoComplete="one-time-code" maxLength={12} />
             </label>
           )}
           {["login", "signup", "password"].includes(mode) && (
             <label>
-              Senha
+              {mode === "password" ? "Nova senha" : "Senha"}
               <input
                 name="password"
                 type="password"
@@ -248,13 +272,7 @@ export default function Account() {
             {notice}
           </p>
           <button className="control w-full bg-brand text-white">
-            {busy
-              ? "Aguarde…"
-              : mode === "profile"
-                ? "Salvar nome"
-                : mode === "logout"
-                  ? "Confirmar saída"
-                  : titles[mode]}
+            {busy || navigating ? "Aguarde…" : submitLabels[mode]}
           </button>
           {mode === "code" && (
             <button name="resend" type="submit" formNoValidate disabled={cooldown}
@@ -272,7 +290,7 @@ export default function Account() {
                   className="py-2 text-sm font-semibold text-action underline"
                   onClick={() => goto(m)}
                 >
-                  {titles[m]}
+                  {m === "reset" ? "Esqueci minha senha" : m === "password" ? "Alterar senha" : titles[m]}
                 </button>
               ))}
           </div>

@@ -1,11 +1,12 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { appearance, isGoalId, validateGoal, validateContribution } from "../../../lib/goals";
 import { authenticatedClient } from "../../../lib/supabase/goals";
 
 export async function registerContribution(goalId: string, form: FormData) {
-  const unavailable = "Meta indisponível para esta sessão.";
+  const unavailable = "Não foi possível acessar esta meta. Volte ao painel e confira se ela ainda aparece.";
   if (typeof goalId !== "string" || !isGoalId(goalId)) return { error: unavailable };
 
   const request_id = String(form.get("request_id"));
@@ -13,7 +14,7 @@ export async function registerContribution(goalId: string, form: FormData) {
   const result = validateContribution(form);
   if (!result.data) return { error: result.error };
   const client = await authenticatedClient();
-  if (!client) return { error: "Sessão indisponível. Recarregue a página." };
+  if (!client) return { error: "Não foi possível verificar sua conta. Recarregue a página e entre novamente se necessário." };
 
   // A política de INSERT verifica a meta e seu proprietário na própria gravação.
   const entry = { goal_id: goalId, ...result.data };
@@ -41,26 +42,29 @@ export async function changeGoal(id: string, action: "edit" | "remove" | "favori
   const client = await authenticatedClient();
   if (!client) return { error };
   const table = client.from("goals");
-  const { data: current } = await table.select("deadline,updated_at").eq("id", id).single();
-  if (!current) return { error };
+  const version = form.get("version");
+  const deadline = form.get("previousDeadline");
+  if (typeof version !== "string" || !version || typeof deadline !== "string") return { error };
   let query;
   if (action === "remove" && form.get("confirm") === id) query = table.delete();
   else if (action === "favorite") query = table.update({ favorite: form.get("favorite") === "on" });
   else if (action === "edit") {
-    const result = validateGoal(form, new Date(), current.deadline);
+    const result = validateGoal(form, new Date(), deadline);
     const style = appearance(form);
     if (!result.data || !style) return { error: result.error ?? error };
     query = table.update({ ...result.data, ...style });
   } else return { error };
   const result = await query
     .eq("id", id)
-    .eq("updated_at", current.updated_at)
+    .eq("updated_at", version)
+    .eq("deadline", deadline)
     .select("id")
     .single()
     .retry(false);
   if (!result.data) return { error };
   revalidatePath("/dashboard");
   revalidatePath("/metas/" + id);
+  if (action === "remove") redirect("/dashboard");
   return { id };
 }
 
@@ -69,9 +73,9 @@ export async function changeContribution(goal: string, id: string, form: FormDat
     ![goal, id].every((value) => typeof value === "string" && isGoalId(value)) ||
     !(form instanceof FormData)
   )
-    return "Identificador inválido.";
+    return "Não foi possível identificar o aporte. Atualize o histórico e tente novamente.";
   const client = await authenticatedClient();
-  if (!client) return "Sessão indisponível.";
+  if (!client) return "Não foi possível verificar sua conta. Recarregue a página.";
   const result = validateContribution(form);
   const remove = form.get("confirm") === id;
   if (!remove && !result.data) return result.error;

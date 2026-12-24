@@ -12,9 +12,9 @@ export async function createGoal(form: FormData, visit?: string | null) {
   const result = validateGoal(form);
   if (!result.data) return { error: result.error };
   const style = appearance(form);
-  if (!style) return { error: "Personalização inválida." };
+  if (!style) return { error: "Confira a prioridade, o ícone e a cor da meta." };
   const client = await authenticatedClient();
-  if (!client) return { error: "Sessão indisponível. Recarregue a página." };
+  if (!client) return { error: "Não foi possível verificar sua conta. Recarregue a página e entre novamente se necessário." };
 
   const { data, error } = await client.from("goals")
     .insert({ ...result.data, ...style }).select("id,user_id").single().retry(false);

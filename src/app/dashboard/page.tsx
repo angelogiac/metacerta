@@ -1,13 +1,10 @@
 import { QueryError } from "../../components/ui/QueryError";
 import Link from "next/link";
-import { Target } from "lucide-react";
+import { Target, Wallet, Sparkles, CalendarDays, CircleCheck, Clock3 } from "lucide-react";
 import { readPortfolio } from "../../lib/supabase/goals";
 import { Explorer } from "../../components/goals/Explorer";
-import { Evolution } from "../../components/goals/Evolution";
-import { Milestones } from "../../components/goals/Milestones";
 import { overview } from "../../lib/portfolio";
-import { brazilDate, categories } from "../../lib/goals";
-import { Performance } from "../../components/goals/Performance";
+import { brazilDate } from "../../lib/goals";
 import { Banner } from "../../components/ui/Banner";
 import { formatAmount } from "../../lib/goals";
 
@@ -16,90 +13,91 @@ export const metadata = { title: "Painel" };
 export default async function Dashboard() {
   const portfolio = await readPortfolio();
   if (!portfolio) return <QueryError title="Visão geral" message="Não foi possível carregar suas metas." />;
-  const { goals, daily, scope } = portfolio;
-  const today = brazilDate();
-  const { saved, target, remaining, monthly, open, completed, milestones } = overview(goals);
-  const distribution = Object.entries(categories)
-    .map(([key, label]) => ({
-      label,
-      value: goals.reduce((sum, g) => (g.category === key ? sum + g.savings.saved : sum), BigInt(0)),
-    }))
-    .filter((d) => d.value > BigInt(0));
-
-  return (
-    <>
-      <h1 className="mb-6 text-3xl font-semibold tracking-tight">Visão geral</h1>
-      <Banner>
-        <h2 className="flex items-center gap-2 font-medium text-emerald-100">
-          <Target size={20} /> {goals.length ? "Total economizado" : "Minhas metas"}
-        </h2>
-        <p className="mt-3 max-w-xl text-3xl font-semibold tracking-tight wrap-anywhere sm:text-4xl">
-          {goals.length ? `R$ ${formatAmount(saved)}` : "Qual é o seu próximo objetivo?"}
-        </p>
-        {!goals.length && (
+  const { goals, scope } = portfolio;
+  const planner = (
+    <Link href="/planejador" prefetch={false} className="control border-action/25 bg-emerald-50 text-action hover:border-action">
+      <Sparkles size={17} aria-hidden /> Planejador inteligente
+    </Link>
+  );
+  const heading = (
+    <h1 className="mb-6 text-3xl font-semibold tracking-tight wrap-anywhere">{portfolio.welcome}</h1>
+  );
+  if (!goals.length)
+    return (
+      <>
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-4">{heading}{planner}</div>
+        <section className="panel flex flex-col items-center text-center" aria-labelledby="empty-title">
+          <div className="my-8 grid size-24 place-items-center rounded-full bg-emerald-50 text-action ring-8 ring-emerald-100/40">
+            <Target size={48} strokeWidth={1.6} aria-hidden />
+          </div>
+          <h2 id="empty-title" className="text-2xl font-semibold tracking-tight">
+            Nenhuma meta ainda
+          </h2>
+          <p className="mt-3 max-w-sm text-muted">
+            Cadastre sua primeira meta e comece a planejar suas conquistas.
+          </p>
           <Link
             href="/metas/nova"
-            className="mt-5 inline-block rounded-xl bg-accent px-5 py-3 font-semibold text-brand hover:bg-emerald-300"
+            className="mt-6 mb-8 rounded-xl bg-brand px-5 py-3 font-semibold text-white hover:bg-action"
           >
             Criar minha primeira meta
           </Link>
-        )}
-        <p className="mt-5 max-w-sm text-sm text-emerald-100">
-          A estimativa mensal considera apenas metas em andamento, sem incluir rendimentos.
-        </p>
+        </section>
+      </>
+    );
+  const today = brazilDate();
+  const { saved, target, remaining, monthly, open, completed } = overview(goals);
+  return (
+    <div className="-mt-2 md:-mt-4">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+        <h1 className="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">
+          {portfolio.welcome}
+        </h1>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-muted">
+          <span className="flex items-center gap-1.5">
+            <Clock3 size={16} aria-hidden /> {open.length} em andamento
+          </span>
+          <span className="flex items-center gap-1.5">
+            <CircleCheck className="text-action" size={16} aria-hidden />
+            {completed} {completed === 1 ? "concluída" : "concluídas"}
+          </span>
+          {planner}
+        </div>
+      </div>
+      <Banner compact>
+        <h2 className="sr-only">Resumo de todas as metas</h2>
+        <dl className="grid grid-cols-2 items-center gap-y-5 tabular-nums md:grid-cols-[1.2fr_1fr_1fr]">
+          <div className="col-span-2 min-w-0 max-md:pr-[23%] md:col-span-1 md:pr-4">
+            <dt className="flex items-center gap-2 text-sm font-medium text-emerald-100">
+              <Wallet size={17} aria-hidden /> Total economizado
+            </dt>
+            <dd className="mt-1 text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl xl:text-4xl">
+              R$ {formatAmount(saved)}
+              <span className="mt-1 block text-sm font-normal tracking-normal text-emerald-100">
+                de R$ {formatAmount(target)} em objetivos
+              </span>
+            </dd>
+          </div>
+          <div className="min-w-0 self-start pr-2 md:self-center md:border-l md:border-white/20 md:pl-5 lg:pl-7">
+            <dt className="flex items-center gap-2 text-sm text-emerald-100">
+              <Target size={17} aria-hidden className="max-sm:hidden" /> Valor restante
+            </dt>
+            <dd className="mt-1 text-lg font-semibold tracking-tight wrap-anywhere sm:text-2xl">
+              R$ {formatAmount(remaining)}
+            </dd>
+          </div>
+          <div className="min-w-0 self-start border-l border-white/20 pl-3 md:self-center md:pl-5 lg:pl-7">
+            <dt className="flex items-center gap-2 text-sm text-emerald-100">
+              <CalendarDays size={17} aria-hidden className="max-sm:hidden" /> Referência mensal
+            </dt>
+            <dd className="mt-1 text-lg font-semibold tracking-tight text-[#90f2c2] wrap-anywhere sm:text-2xl">
+              R$ {formatAmount(monthly)}
+              <span className="mt-1 block text-xs font-normal tracking-normal text-emerald-100">Metas em andamento</span>
+            </dd>
+          </div>
+        </dl>
       </Banner>
-      {goals.length > 0 && (
-        <>
-          <section className="panel mt-5" aria-label="Resumo de todas as metas">
-            <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                ["Objetivos", "R$ " + formatAmount(target)],
-                ["Valor restante", "R$ " + formatAmount(remaining)],
-                ["Economia mensal necessária", "R$ " + formatAmount(monthly)],
-                ["Em andamento · Concluídas", open.length + " · " + completed],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <dt className="text-sm text-muted">{label}</dt>
-                  <dd className="mt-1 text-xl font-semibold wrap-anywhere">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <Milestones scope={scope} items={milestones} />
-            <details className="mt-2">
-              <summary className="cursor-pointer py-2 font-semibold text-action">
-                Análise financeira e prazos
-              </summary>
-              <div className="mt-4 grid gap-8 md:grid-cols-2">
-                <Evolution daily={daily} today={today} />
-                <div className="space-y-3 text-sm">
-                  <h3 className="font-semibold">Acumulado por categoria</h3>
-                  {!distribution.length && <p>Nenhum aporte registrado.</p>}
-                  {distribution.map(({ label, value }) => (
-                    <div key={label} className="wrap-anywhere">
-                      {label} · R$ {formatAmount(value)}
-                      <progress
-                        className="block w-full accent-action"
-                        aria-label={label}
-                        value={Number(value)}
-                        max={Number(saved)}
-                      />
-                    </div>
-                  ))}
-                  <h3 className="font-semibold">Próximos vencimentos</h3>
-                  {!open.length && <p>Nenhum prazo em aberto.</p>}
-                  {open.slice(0, 3).map((g) => (
-                    <Link className="block wrap-anywhere hover:underline" key={g.id} href={"/metas/" + g.id}>
-                      {g.deadline.split("-").reverse().join("/")} · {g.name}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-              <Performance goals={goals} />
-            </details>
-          </section>
-          <Explorer key={scope} scope={scope} goals={goals} today={today} />
-        </>
-      )}
-    </>
+      <Explorer key={scope} scope={scope} goals={goals} today={today} />
+    </div>
   );
 }

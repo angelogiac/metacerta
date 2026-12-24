@@ -4,6 +4,7 @@ insert into auth.users (id) values
  ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222');
 
 set local role authenticated;
+set local request.jwt.claims = '{"is_anonymous":false}';
 set local request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
 insert into public.goals(name,category,deadline,target_amount_cents,priority,favorite)
   values ('QA','home','2031-01-01',10000,3,true);
@@ -39,6 +40,21 @@ begin
   assert found;
 end;
 $$;
+-- Mesmo UUID, mas sessão ainda anônima. A propriedade por si só não basta.
+set local request.jwt.claims = '{"is_anonymous":true}';
+do $$
+begin
+  assert not exists (select from public.goals);
+  assert not exists (select from public.transactions);
+  begin
+    insert into public.goals(name,category,deadline,target_amount_cents)
+      values ('Bloqueada','home','2031-01-01',10000);
+    raise exception 'Sessão anônima conseguiu inserir';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+set local request.jwt.claims = '{"is_anonymous":false}';
 set local request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
 do $$
 begin

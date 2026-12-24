@@ -1,26 +1,31 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { Pencil, Star, Trash2, X } from "lucide-react";
+import { Pencil, LoaderCircle, Star, Trash2, X } from "lucide-react";
 import { changeGoal, changeContribution } from "../../app/metas/[id]/actions";
 import { formatAmount, brazilDate, type Goal } from "../../lib/goals";
 import { GoalForm } from "./GoalForm";
 
 type Entry = { id: string; description: string | null; amount_cents: number; occurred_on: string };
 
-export function Favorite({ goal }: { goal: Goal }) {
+export function Favorite({ goal, compact = false }: { goal: Goal; compact?: boolean }) {
   const [pending, start] = useTransition();
   const [failed, fail] = useState(false);
   return (
     <button
-      className="relative z-10 shrink-0 rounded-lg p-2 text-action hover:bg-canvas"
+      className={compact
+        ? "relative z-10 -mt-1 grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-canvas aria-pressed:bg-[light-dark(#fff7e6,#413422)] aria-pressed:text-[light-dark(#a84a00,#ffca68)] motion-safe:active:scale-90"
+        : "relative z-10 shrink-0 rounded-lg p-2 text-action hover:bg-canvas"}
+      aria-busy={pending}
       disabled={pending}
-      aria-label={"Favorita: " + goal.name}
+      aria-label={"Meta favorita: " + goal.name}
+      title={goal.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
       aria-pressed={!!goal.favorite}
       onClick={() =>
         start(async () => {
           const data = new FormData();
+          data.set("version", goal.updated_at ?? "");
+          data.set("previousDeadline", goal.deadline);
           if (!goal.favorite) data.set("favorite", "on");
           try {
             fail(!!(await changeGoal(goal.id, "favorite", data)).error);
@@ -30,10 +35,10 @@ export function Favorite({ goal }: { goal: Goal }) {
         })
       }
     >
-      <Star size={20} fill={goal.favorite ? "currentColor" : "none"} />
+      {compact && pending ? <LoaderCircle size={18} className="motion-safe:animate-spin" /> : <Star size={20} fill={goal.favorite ? "currentColor" : "none"} />}
       {failed && (
-        <span role="alert" className="text-xs">
-          Falha
+        <span role="alert" className="absolute top-full right-0 w-44 rounded-lg border border-line bg-surface p-2 text-xs text-action shadow-panel">
+          Não foi possível atualizar. Tente novamente.
         </span>
       )}
     </button>
@@ -47,9 +52,8 @@ export function Manage(props: { goal: Goal } | { goalId: string; item: Entry }) 
   const [mode, set] = useState("");
   const [error, report] = useState("");
   const [pending, start] = useTransition();
-  const router = useRouter();
   const remove = mode === "Excluir";
-  const name = goal?.name ?? (item && "aporte de R$ " + formatAmount(item.amount_cents));
+  const name = goal?.name ?? (item && "aporte de R$ " + formatAmount(item.amount_cents) + " de " + item.occurred_on.split("-").reverse().join("/"));
   function close() {
     dialog.current?.close();
   }
@@ -58,7 +62,7 @@ export function Manage(props: { goal: Goal } | { goalId: string; item: Entry }) 
       {["Editar", "Excluir"].map((action) => (
         <button
           key={action}
-          className="control"
+          className={goal ? "control border-transparent text-muted hover:border-line hover:bg-surface" : "control px-2! gap-1!"}
           aria-label={action + " " + name}
           onClick={() => {
             report("");
@@ -70,7 +74,7 @@ export function Manage(props: { goal: Goal } | { goalId: string; item: Entry }) 
           }}
         >
           {action === "Editar" ? <Pencil size={16} /> : <Trash2 size={16} />}
-          {goal && action}
+          <span className={goal ? undefined : "text-xs"}>{action}</span>
         </button>
       ))}
       <dialog
@@ -90,6 +94,10 @@ export function Manage(props: { goal: Goal } | { goalId: string; item: Entry }) 
               onSubmit={(e) => {
                 e.preventDefault();
                 const form = new FormData(e.currentTarget);
+                if (goal) {
+                  form.set("version", goal.updated_at ?? "");
+                  form.set("previousDeadline", goal.deadline);
+                }
                 if (pending) return;
                 start(async () => {
                   try {
@@ -99,7 +107,6 @@ export function Manage(props: { goal: Goal } | { goalId: string; item: Entry }) 
                         : await changeContribution(props.goalId, props.item.id, form);
                     if (message) return report(message);
                     close();
-                    if (goal) router.replace("/dashboard");
                   } catch {
                     report("Confira sua conexão e atualize a página.");
                   }
@@ -115,16 +122,16 @@ export function Manage(props: { goal: Goal } | { goalId: string; item: Entry }) 
                   <input type="hidden" name="confirm" value={goal?.id ?? item?.id} />
                   <p>
                     {goal
-                      ? "Todos os aportes desta meta e a conversão associada também serão excluídos."
-                      : "O saldo da meta será recalculado."}{" "}
-                    Esta ação é definitiva.
+                      ? "A meta e todos os aportes registrados nela serão excluídos."
+                      : "Este aporte será removido do histórico e o saldo da meta será recalculado."}{" "}
+                    Essa ação não pode ser desfeita.
                   </p>
                 </>
               ) : (
                 item && (
                   <>
                     <label>
-                      Valor (R$)
+                      Valor do aporte (R$)
                       <input
                         name="amount"
                         required
@@ -133,7 +140,7 @@ export function Manage(props: { goal: Goal } | { goalId: string; item: Entry }) 
                       />
                     </label>
                     <label>
-                      Data
+                      Data do aporte
                       <input
                         name="occurred_on"
                         type="date"
@@ -143,7 +150,7 @@ export function Manage(props: { goal: Goal } | { goalId: string; item: Entry }) 
                       />
                     </label>
                     <label>
-                      Descrição
+                      Descrição (opcional)
                       <textarea name="description" maxLength={200} defaultValue={item.description ?? ""} />
                     </label>
                   </>
@@ -158,7 +165,7 @@ export function Manage(props: { goal: Goal } | { goalId: string; item: Entry }) 
                   className={"control text-white " + (remove ? "bg-red-800" : "bg-brand")}
                   disabled={pending}
                 >
-                  {pending ? "Aguarde…" : remove ? "Confirmar exclusão" : "Salvar alterações"}
+                  {pending ? "Aguarde…" : remove ? (goal ? "Excluir meta" : "Excluir aporte") : "Salvar alterações"}
                 </button>
               </div>
             </form>

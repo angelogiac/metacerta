@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createServerClient } from "@supabase/ssr";
-import { ensureSession } from "../src/lib/supabase/session.ts";
+import { permanent, greeting, boundedFetch } from "../src/lib/supabase/session.ts";
 import { brazilDate } from "../src/lib/goals.ts";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -58,17 +58,24 @@ test("Sessões, integridade e isolamento financeiro", {
   const first = visitor();
   const a = first();
   const b = visitor()();
-  await ensureSession(a);
+  async function login(client, suffix) {
+    const email = process.env["MC_TEST_EMAIL_" + suffix];
+    const password = process.env["MC_TEST_PASSWORD_" + suffix];
+    if (!email || !password) throw new Error("Configure duas contas permanentes exclusivas para testes.");
+    const { user } = await ok(client.auth.signInWithPassword({email,password}));
+    assert.ok(permanent(user));
+    assert.equal((await ok(client.from("goals").select("id").limit(1))).length,0);
+  }
+  await login(a,"A");
   const { user } = await ok(a.auth.getUser());
   console.log("Conta de teste A", user.id);
-  assert.equal(user.is_anonymous, true);
+  assert.equal(user.is_anonymous, false);
   const nextRequest = first();
-  await ensureSession(nextRequest);
   assert.equal((await ok(nextRequest.auth.getUser())).user.id, user.id);
-  await ensureSession(b);
+  await login(b,"B");
   const { user: second } = await ok(b.auth.getUser());
   console.log("Conta de teste B", second.id);
-  assert.equal(second.is_anonymous, true);
+  assert.equal(second.is_anonymous, false);
   assert.notEqual(second.id, user.id);
   await checkAnalytics(a);
 
@@ -125,4 +132,29 @@ test("Sessões, integridade e isolamento financeiro", {
   }
   await ok(a.from("goals").delete().eq("id", saved.id));
   assert.deepEqual(await ok(a.from("goals").select().eq("id", saved.id)), []);
+});
+
+test("acesso financeiro exige conta permanente confirmada", () => {
+  const account = { id: "teste", email_confirmed_at:"2026-01-01", is_anonymous:false };
+  assert.equal(permanent(null),false);
+  assert.equal(permanent({...account,is_anonymous:true}),false);
+  assert.equal(permanent({...account,is_anonymous:undefined}),false);
+  assert.equal(permanent({...account,email_confirmed_at:null}),false);
+  assert.equal(permanent(account),true);
+});
+
+test("saudação personalizada e sem nome",()=>{
+  assert.equal(greeting(" Ângelo "),"Bem-vindo, Ângelo!");
+  for(const name of [" ",null,undefined,{}]) assert.equal(greeting(name),"Bem-vindo!");
+});
+
+test("repete apenas a leitura de identidade em falha transitória", async t => {
+  const url = "https://example.invalid/auth/v1/user";
+  const responses = [503, 200, 401, 503, 502, 504];
+  const fetch = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: responses.shift() }));
+  assert.equal((await boundedFetch(url)).status, 200);
+  assert.equal((await boundedFetch(url)).status, 401);
+  assert.equal((await boundedFetch(url, { method: "PUT" })).status, 503);
+  assert.equal((await boundedFetch(url + "/other")).status, 502);
+  assert.equal(fetch.mock.callCount(), 5);
 });
