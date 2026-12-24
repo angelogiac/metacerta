@@ -18,7 +18,8 @@
 }
 
 @layer base {
-  input::placeholder, textarea::placeholder {
+  input::placeholder,
+  textarea::placeholder {
     color: var(--color-muted);
     opacity: 1;
   }
@@ -27,5 +28,153 @@
     outline: 3px solid var(--color-action);
     outline-offset: 4px;
     box-shadow: 0 0 0 4px white;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply min-w-0 rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-6;
+  }
+  .control {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-semibold;
+  }
+  .chip {
+    @apply inline-flex max-w-full items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-sm font-medium text-action;
+  }
+  :is(.tools, dialog) label {
+    @apply block min-w-0 text-sm font-medium wrap-anywhere;
+  }
+  :is(.tools, dialog) :is(input:not([type="range"], [type="checkbox"]), select, textarea) {
+    @apply mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-muted/70 bg-surface px-3 py-2 text-base font-normal;
+  }
+  input[type="checkbox"] {
+    @apply size-5 accent-action;
+  }
+  dialog {
+    @apply m-auto max-h-[90dvh] w-[min(32rem,92vw)] rounded-panel bg-surface text-brand shadow-xl;
+  }
+  dialog::backdrop {
+    background: #051813a8;
+  }
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+  button:hover:not(:disabled) {
+    filter: brightness(0.94);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes settle {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+  dialog[open],
+  .chart,
+  #criteria:not([hidden]),
+  details[open] > :not(summary) {
+    animation: settle 0.18s ease-out;
+  }
+  button,
+  a {
+    transition:
+      background-color 0.16s,
+      color 0.16s,
+      transform 0.16s;
+  }
+  button:active {
+    transform: translateY(1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
+  }
+}
+html {
+  color-scheme: light;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    color-scheme: dark;
+  }
+}
+html {
+  --color-canvas: light-dark(#f5f7f9, #0a1516);
+  --color-surface: light-dark(#fff, #132426);
+  --color-line: light-dark(#dfe7e5, #304548);
+  --color-muted: light-dark(#526561, #adc2c2);
+  --color-action: light-dark(#06674e, #6ce5b9);
+  --color-emerald-50: light-dark(#ecfdf5, #163d34);
+  --color-emerald-100: light-dark(#d0fae5, #205041);
+  --color-red-800: light-dark(#991b1b, #ffafae);
+}
+body,
+dialog {
+  color: light-dark(#0f2923, #eff8f6);
+}
+.bg-accent {
+  color: #0f2923;
+}
+.bg-brand {
+  background-color: light-dark(#0f2923, #125943);
+}
+.bg-action.text-white {
+  background-color: #06674e;
+}
+.bg-brand .text-emerald-100 {
+  color: #d0fae5;
+}
+.bg-red-800 {
+  background: #991b1b;
+}
+.hover\:bg-action:hover {
+  background: #06674e;
+}
+.bg-emerald-700 {
+  background: light-dark(#047857, #34d399);
+}
+figure {
+  color: light-dark(#0f2923, #eff8f6);
+}
+
+progress {
+  height: 0.5rem;
+  margin-top: 0.375rem;
+  appearance: none;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--color-line);
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: var(--color-line);
+}
+progress::-webkit-progress-value {
+  background: var(--color-action);
+  border-radius: 1rem;
+}
+progress::-moz-progress-bar {
+  background: var(--color-action);
+  border-radius: 1rem;
+}
+@media (max-width: 639px) {
+  #criteria {
+    position: relative;
+  }
+  #criteria > button {
+    width: 100%;
   }
 }

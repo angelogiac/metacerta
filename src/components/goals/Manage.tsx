@@ -1,0 +1,170 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Pencil, Star, Trash2, X } from "lucide-react";
+import { changeGoal, changeContribution } from "../../app/metas/[id]/actions";
+import { formatAmount, brazilDate, type Goal } from "../../lib/goals";
+import { GoalForm } from "./GoalForm";
+
+type Entry = { id: string; description: string | null; amount_cents: number; occurred_on: string };
+
+export function Favorite({ goal }: { goal: Goal }) {
+  const [pending, start] = useTransition();
+  const [failed, fail] = useState(false);
+  return (
+    <button
+      className="relative z-10 shrink-0 rounded-lg p-2 text-action hover:bg-canvas"
+      disabled={pending}
+      aria-label={"Favorita: " + goal.name}
+      aria-pressed={!!goal.favorite}
+      onClick={() =>
+        start(async () => {
+          const data = new FormData();
+          if (!goal.favorite) data.set("favorite", "on");
+          try {
+            fail(!!(await changeGoal(goal.id, "favorite", data)).error);
+          } catch {
+            fail(true);
+          }
+        })
+      }
+    >
+      <Star size={20} fill={goal.favorite ? "currentColor" : "none"} />
+      {failed && (
+        <span role="alert" className="text-xs">
+          Falha
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function Manage(props: { goal: Goal } | { goalId: string; item: Entry }) {
+  const goal = "goal" in props ? props.goal : undefined;
+  const item = "item" in props ? props.item : undefined;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [mode, set] = useState("");
+  const [error, report] = useState("");
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const remove = mode === "Excluir";
+  const name = goal?.name ?? (item && "aporte de R$ " + formatAmount(item.amount_cents));
+  function close() {
+    dialog.current?.close();
+  }
+  return (
+    <div className="flex flex-wrap gap-1">
+      {["Editar", "Excluir"].map((action) => (
+        <button
+          key={action}
+          className="control"
+          aria-label={action + " " + name}
+          onClick={() => {
+            report("");
+            set(action);
+            dialog.current?.showModal();
+            requestAnimationFrame(() =>
+              dialog.current?.querySelector<HTMLElement>("input:not([type=hidden]), button")?.focus(),
+            );
+          }}
+        >
+          {action === "Editar" ? <Pencil size={16} /> : <Trash2 size={16} />}
+          {goal && action}
+        </button>
+      ))}
+      <dialog
+        ref={dialog}
+        aria-label={mode + " " + name}
+        onClose={() => set("")}
+        onCancel={(e) => {
+          if (pending) e.preventDefault();
+        }}
+      >
+        {mode && goal && !remove ? (
+          <GoalForm goal={goal} close={close} />
+        ) : (
+          mode && (
+            <form
+              className="space-y-4 p-6"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = new FormData(e.currentTarget);
+                if (pending) return;
+                start(async () => {
+                  try {
+                    const message =
+                      "goal" in props
+                        ? (await changeGoal(props.goal.id, "remove", form)).error
+                        : await changeContribution(props.goalId, props.item.id, form);
+                    if (message) return report(message);
+                    close();
+                    if (goal) router.replace("/dashboard");
+                  } catch {
+                    report("Confira sua conexão e atualize a página.");
+                  }
+                });
+              }}
+            >
+              <h2 className="text-xl font-semibold wrap-anywhere">
+                {mode} {name}
+                {remove && "?"}
+              </h2>
+              {remove ? (
+                <>
+                  <input type="hidden" name="confirm" value={goal?.id ?? item?.id} />
+                  <p>
+                    {goal
+                      ? "Todos os aportes desta meta e a conversão associada também serão excluídos."
+                      : "O saldo da meta será recalculado."}{" "}
+                    Esta ação é definitiva.
+                  </p>
+                </>
+              ) : (
+                item && (
+                  <>
+                    <label>
+                      Valor (R$)
+                      <input
+                        name="amount"
+                        required
+                        inputMode="decimal"
+                        defaultValue={formatAmount(item.amount_cents)}
+                      />
+                    </label>
+                    <label>
+                      Data
+                      <input
+                        name="occurred_on"
+                        type="date"
+                        required
+                        max={brazilDate()}
+                        defaultValue={item.occurred_on}
+                      />
+                    </label>
+                    <label>
+                      Descrição
+                      <textarea name="description" maxLength={200} defaultValue={item.description ?? ""} />
+                    </label>
+                  </>
+                )
+              )}
+              {error && <p role="alert">{error}</p>}
+              <div className="flex flex-wrap gap-3">
+                <button className="control" type="button" disabled={pending} onClick={close}>
+                  <X size={16} /> Cancelar
+                </button>
+                <button
+                  className={"control text-white " + (remove ? "bg-red-800" : "bg-brand")}
+                  disabled={pending}
+                >
+                  {pending ? "Aguarde…" : remove ? "Confirmar exclusão" : "Salvar alterações"}
+                </button>
+              </div>
+            </form>
+          )
+        )}
+      </dialog>
+    </div>
+  );
+}

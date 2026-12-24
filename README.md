@@ -2,6 +2,20 @@
 
 Aplicação web para acompanhamento de metas financeiras. Cadastre uma meta em `/metas/nova` e consulte suas metas em `/dashboard`. Use o mesmo navegador e preserve os cookies para manter o acesso anônimo.
 
+## Organização e análise
+
+O painel lê todas as páginas da sessão e calcula o resumo antes de aplicar os critérios de **Minhas metas**. A busca ignora caixa e acentos. Os filtros são cumulativos e a lista mostra 12 cartões por vez. O padrão combina favoritas, prioridade e criação mais recente. O seletor de prazo usa o calendário de São Paulo. As janelas de 30 e 90 dias incluem hoje e o dia limite. Os intervalos de valor usam reais com vírgula decimal e aceitam limites abertos. O percentual corresponde ao mostrado no cartão.
+
+A ordenação e os filtros ficam no armazenamento local deste navegador por usuário. **Limpar tudo** restaura os padrões. O nome pesquisado não é salvo. Sem acesso ao armazenamento, os controles continuam disponíveis na página atual. O seletor no cabeçalho define tema claro, escuro ou do sistema para o navegador inteiro.
+
+A análise usa os aportes agrupados por data. O saldo inicial de uma janela inclui os aportes anteriores. O gráfico em degraus mostra o saldo observado, inclusive excedentes. A linha pontilhada usa uma divisão linear entre criação e prazo com o objetivo atual. Ela não representa rendimento, histórico de planos anteriores ou promessa de rentabilidade. O plano é omitido com aportes anteriores à criação ou sem período válido. Use o controle abaixo do gráfico com as setas para consultar datas. A distribuição por categoria usa o dinheiro acumulado.
+
+As conquistas são recalculadas com os dados existentes. Uma correção ou exclusão pode bloquear novamente um marco. O navegador guarda por usuário quais avisos já mostrou, mesmo após uma reversão. Apagar o armazenamento ou acessar em outro dispositivo pode repetir avisos. O total restante soma a falta de cada meta, sem compensar com sobras de outras. As vencidas incompletas entram no restante e ficam fora do total mensal e dos próximos vencimentos.
+
+## Conta e acesso anônimo
+
+A rota `/conta` usa o Supabase Auth. Para habilitar todas as operações, consulte [preparação do banco e dos e-mails](docs/database.md#evolução-do-produto). Uma sessão anônima pode vincular e-mail e definir a senha após a confirmação. A conta conserva seu identificador. Se o endereço já for de outra pessoa ou de outra conta sua, não há transferência automática. Sair de uma sessão temporária sem vinculá-la pode tornar seus dados inacessíveis.
+
 ## Registrar aporte
 
 Antes de testar a gravação, aplique a [migração da data do aporte](docs/database.md#data-do-aporte). Abra uma meta, selecione **Registrar aporte**, informe quanto economizou, confira a data e confirme. A descrição é opcional. O registro não transfere dinheiro. Metas vencidas ou atingidas continuam aceitando aportes.

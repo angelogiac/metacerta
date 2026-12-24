@@ -151,7 +151,7 @@ export default function Home() {
         </Banner>
       </div>
       <footer data-reveal className="mt-12 flex flex-wrap items-center justify-between gap-4 text-sm text-muted">
-        <p className="flex items-center gap-2 text-lg font-bold text-brand"><Target className="text-action" />MetaCerta</p>
+        <p className="flex items-center gap-2 text-lg font-bold text-[light-dark(#0f2923,#eff8f6)]"><Target className="text-action" />MetaCerta</p>
         <p><RevealText byWord text="Ferramenta de planejamento financeiro. Registramos as metas e economias que você informa, sem realizar transferências bancárias." /></p>
       </footer>
     </LandingMotion>

@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={GeistSans.variable}>
+    <html suppressHydrationWarning lang="pt-BR" className={GeistSans.variable}>
+      <head>
+        <script dangerouslySetInnerHTML={{__html:'try{const t=localStorage.getItem("mc:theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}'}}/>
+      </head>
       <body className="bg-canvas font-sans text-brand antialiased">
         <Header />
         <main className="mx-auto max-w-7xl px-gutter py-8 md:py-12">{children}</main>

@@ -190,3 +190,32 @@ Um bot ainda pode iniciar visitas próprias, informar campanhas falsas e criar m
 ### Validação
 
 Execute `node --test tests/analytics.test.mjs tests/utm.test.mjs` para os testes isolados. O arquivo `tests/analytics-security.sql` exercita permissões, limites e agregações em uma transação revertida. Execute-o somente em PostgreSQL descartável vazio com os papéis e o esquema Auth disponíveis. Para a integração, use uma base descartável com as migrações aplicadas e não a base definitiva. Comece com o painel vazio. Abra cinco abas independentes sem vínculo entre elas, com e sem UTMs. Recarregue uma aba, crie duas metas nela e uma em outra. Confira os totais 5, 2, 3 e 40%. Verifique também a repetição de conversão, a recusa de uma meta de outra sessão autenticada e o bloqueio das tabelas privadas. Descarte o ambiente de teste ao terminar.
+
+## Evolução do produto
+
+A migração [20261224000100_goal_preferences.sql](../supabase/migrations/20261224000100_goal_preferences.sql) deve ser revisada e autorizada antes da execução manual no SQL Editor. A versão exige as migrações anteriores. Execute o arquivo completo uma vez. Ela inicializa metas existentes sem estrela, com prioridade média e ícone e cor da categoria. Não altera os valores financeiros ou donos. Mantém as políticas de RLS e amplia os privilégios de coluna do papel authenticated para os campos previstos.
+
+O histórico pode ser corrigido até a data atual em São Paulo, inclusive após a criação do aporte. Uma função de gatilho recusa datas futuras. A combinação de meta e request_id impede duas inserções do mesmo envio. Registros anteriores não recebem chave artificial. O esquema atualizado é obrigatório. A aplicação não repete a inserção sem a chave se houver falha. Não repita envios se houver dúvida sobre o resultado.
+
+Nos detalhes, a meta, o saldo e o histórico são consultados em paralelo, filtrados pelo mesmo UUID e sujeitos à RLS da mesma sessão. A página só exibe o histórico após confirmar o acesso à meta. O histórico pode falhar isoladamente sem que o saldo seja tratado como zero.
+
+Uma exclusão de meta apaga os respectivos aportes e a conversão por cascata, preservando visitas. Consequentemente, a quantidade de metas atribuídas pode cair. Se era a única conversão da visita, também cai a quantidade de visitas convertidas. Edições e exclusões de aportes não modificam o funil. Os gráficos e as conquistas refletem o estado corrigido, sem snapshots históricos.
+
+### Configurar códigos de e-mail
+
+**Validação de 24/12/2026.** Cadastro, reenvio de confirmação, recuperação, troca de senha e vinculação da conta anônima foram validados com o Supabase remoto. A vinculação preservou o UUID e os registros financeiros no Chrome e no Edge. Manter o modelo mínimo de Reset password com `{{ .Token }}` que entregou o código. A causa do envio anterior do modelo padrão com link não foi confirmada.
+
+**Limitações.** Um código inválido foi recusado. A expiração natural de um código válido após o prazo configurado ainda não foi testada. Para verificar, usar uma conta de teste, aguardar o prazo inteiro sem solicitar outro envio e confirmar que o código antigo é recusado sem criar sessão. O acesso em dois navegadores foi testado no mesmo computador. Faltam a verificação em outro dispositivo físico e a avaliação da capacidade do SMTP em volume de produção.
+
+1. Em Authentication, mantenha o provedor Email, a confirmação de e-mail e o login anônimo habilitados. Para vincular e-mail com senha não é preciso ativar OAuth.
+2. Em Authentication → Email Templates, revise **Confirm signup**, **Change email address** e **Reset password**. Inclua em cada mensagem o código do Supabase com o trecho HTML abaixo. A interface de conta aceita código digitado na tela onde o envio foi solicitado. Use texto adequado para cada finalidade. Não envie códigos ao suporte.
+3. Para validar em outro dispositivo, abra uma sessão sem usuário em /conta, peça recuperação, informe o código recebido e escolha outra senha. Confira o mesmo UUID e as mesmas metas. Teste também uma conta distinta, endereço já utilizado, códigos expirados e saída. Use HTTPS fora de localhost. Respeite limites de envio e use um destinatário de teste permitido pelo provedor.
+4. Em uma base descartável vazia, rode as migrações e execute [product-security.sql](../tests/product-security.sql) e [analytics-security.sql](../tests/analytics-security.sql) separadamente. Os scripts assumem um ambiente de teste e fazem rollback. Não os execute no projeto de produção.
+
+```html
+<p>Digite este código na tela do MetaCerta:</p>
+<p><strong>{{ .Token }}</strong></p>
+<p>Se não foi você, ignore esta mensagem.</p>
+```
+
+O cliente usa signUp apenas sem sessão. Na sessão anônima, updateUser inicia a vinculação e verifyOtp confirma email_change antes da senha. Não há rotina de migração entre identidades. A senha é tratada diretamente pela biblioteca do Supabase Auth. O nome de exibição em user_metadata não concede permissões. Referências oficiais sobre [conversão anônima](https://supabase.com/docs/guides/auth/auth-anonymous/convert), [modelos de e-mail](https://supabase.com/docs/guides/auth/auth-email-templates) e [confirmação OTP](https://supabase.com/docs/reference/javascript/auth-verifyotp).

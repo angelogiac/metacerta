@@ -1,17 +1,14 @@
+import { Manage } from "./Manage";
 import { QueryError } from "../ui/QueryError";
 import Link from "next/link";
 import { ArrowDownLeft } from "lucide-react";
 import { formatAmount } from "../../lib/goals";
-import { authenticatedClient } from "../../lib/supabase/goals";
-import { readTransactions } from "../../lib/supabase/transactions";
+import type { readTransactions } from "../../lib/supabase/transactions";
 
-type Props = { goalId: string; pageParam?: string | string[] };
+type Props = { goalId: string; page: number; result: Awaited<ReturnType<typeof readTransactions>> };
 
-export async function TransactionHistory({ goalId, pageParam }: Props) {
-  const page = typeof pageParam === "string" && /^[1-9]\d{0,8}$/.test(pageParam) ? Number(pageParam) : 1;
+export function TransactionHistory({ goalId, page, result }: Props) {
   const href = (n: number) => `/metas/${goalId}?pagina=${n}#historico`;
-  const client = await authenticatedClient();
-  const result = client ? await readTransactions(client, goalId, page).catch(() => null) : null;
   const link = "font-semibold text-action hover:underline";
 
   return (
@@ -38,6 +35,7 @@ export async function TransactionHistory({ goalId, pageParam }: Props) {
                     <time className="text-muted" dateTime={item.occurred_on}>{item.occurred_on.split("-").reverse().join("/")}</time>
                   </div>
                   <strong className="text-action tabular-nums wrap-anywhere">+ R$ {formatAmount(item.amount_cents)}</strong>
+                  <Manage goalId={goalId} item={item}/>
                 </div>
               </li>
             ))}

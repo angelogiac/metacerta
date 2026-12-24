@@ -5,17 +5,19 @@ import { isVisitId } from "../../../lib/analytics";
 import { analyticsWriter } from "../../../lib/supabase/analytics-writer";
 import { recordConversion } from "../../../lib/supabase/conversions";
 import { revalidatePath } from "next/cache";
-import { validateGoal } from "../../../lib/goals";
+import { appearance, validateGoal } from "../../../lib/goals";
 import { authenticatedClient } from "../../../lib/supabase/goals";
 
 export async function createGoal(form: FormData, visit?: string | null) {
   const result = validateGoal(form);
   if (!result.data) return { error: result.error };
+  const style = appearance(form);
+  if (!style) return { error: "Personalização inválida." };
   const client = await authenticatedClient();
   if (!client) return { error: "Sessão indisponível. Recarregue a página." };
 
   const { data, error } = await client.from("goals")
-    .insert(result.data).select("id,user_id").single().retry(false);
+    .insert({ ...result.data, ...style }).select("id,user_id").single().retry(false);
   if (error || !data?.id) return { error: "Não foi possível confirmar a meta. Confira o painel antes de tentar novamente." };
 
   if (isVisitId(visit)) {

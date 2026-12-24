@@ -1,5 +1,6 @@
+import { Favorite } from "./Manage";
 import Link from "next/link";
-import { ArrowUpRight, House, Plane, ShieldCheck, Target } from "lucide-react";
+import { BookOpen, Car, ArrowUpRight, House, Plane, ShieldCheck, Target } from "lucide-react";
 import { formatAmount, categories as labels, type Goal } from "../../lib/goals";
 import { ProgressBar } from "../ui/ProgressBar";
 import { calculateProgress, type Savings } from "../../lib/savings";
@@ -22,7 +23,9 @@ export function GoalCard({ goal, detail = false }: { goal: Goal & { savings: Sav
     scheduled: months === 1 ? "1 mês" : `${months} meses`,
   }[status];
   const category = Object.hasOwn(categories, goal.category) ? goal.category : "other";
-  const { Icon, color } = categories[category];
+  const style = categories[category];
+  const Icon = ({ auto: style.Icon, car: Car, book: BookOpen, home: House, plane: Plane, target: Target, shield: ShieldCheck })[goal.icon ?? "auto"];
+  const color = ({ auto: style.color, green: categories.travel.color, orange: categories.home.color, purple: categories.other.color, blue: categories.reserve.color })[goal.color ?? "auto"];
   const Heading = detail ? "h1" : "h3";
 
   return (
@@ -31,11 +34,12 @@ export function GoalCard({ goal, detail = false }: { goal: Goal & { savings: Sav
         <Icon className={`size-11 shrink-0 rounded-xl p-2.5 ${color}`} />
         <Heading className="min-w-0 grow text-lg font-semibold leading-tight tracking-tight wrap-anywhere">
           {detail ? goal.name : (
-            <Link href={`/metas/${goal.id}`} className="flex items-center justify-between gap-2 after:absolute after:inset-0">
+            <Link prefetch={false} href={`/metas/${goal.id}`} className="flex items-center justify-between gap-2 after:absolute after:inset-0">
               {goal.name}<ArrowUpRight size={19} className="shrink-0 text-muted" />
             </Link>
           )}
         </Heading>
+        <Favorite goal={goal}/>
       </div>
       <div className="my-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -62,6 +66,7 @@ export function GoalCard({ goal, detail = false }: { goal: Goal & { savings: Sav
       </div>
       <dl className="mt-5 space-y-3 border-t border-line pt-5 text-sm">
         {[
+          ["Prioridade", ["", "Baixa", "Média", "Alta"][goal.priority ?? 2]],
           ["Categoria", labels[category]],
           ["Valor restante", `R$ ${formatAmount(remaining)}`],
           ["Data limite", goal.deadline.split("-").reverse().join("/")],

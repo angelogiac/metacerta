@@ -15,6 +15,7 @@ export function ContributionForm({ goalId }: { goalId: string }) {
   const { error, setError, setInvalid, clearError, fieldProps } = useFormError();
   const [success, setSuccess] = useState(false);
   const [pending, setPending] = useState(false);
+  const submission = useRef("");
   const lock = useRef(false);
 
   function close() {
@@ -28,6 +29,7 @@ export function ContributionForm({ goalId }: { goalId: string }) {
     if (lock.current) return;
     const form = event.currentTarget;
     const values = new FormData(form);
+    values.set("request_id", submission.current);
     const result = validateContribution(values);
     if (!result.data) {
       setInvalid(result.field);
@@ -61,6 +63,9 @@ export function ContributionForm({ goalId }: { goalId: string }) {
         onClick={() => {
           if (date) return close();
           setSuccess(false);
+          const bytes = crypto.getRandomValues(new Uint8Array(16));
+          submission.current = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("")
+            .replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5");
           setDate(brazilDate());
         }}>
         <Plus className={date ? "rotate-45" : ""} size={20} /> Registrar aporte
