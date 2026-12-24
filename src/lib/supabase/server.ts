@@ -1,3 +1,4 @@
+import { boundedFetch } from "./session";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { supabaseConfig } from "./config";
@@ -7,6 +8,7 @@ export async function createClient() {
   const { url, key } = supabaseConfig();
 
   return createServerClient(url, key, {
+    global: { fetch: boundedFetch },
     cookies: {
       getAll: () => store.getAll(),
       setAll(values) {

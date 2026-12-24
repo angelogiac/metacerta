@@ -68,14 +68,21 @@ export function LandingMotion({ children }: { children: ReactNode }) {
     });
 
     let frame = 0;
-    const fly = () => {
+    let smooth = 0;
+    let last = 0;
+    const fly = (time: number) => {
       frame = 0;
       // A posição inicial da figura define o trecho de rolagem em que o avião aparece.
       const top = figure.getBoundingClientRect().top;
       const distance = Math.max(1, Math.min(innerHeight, top + scrollY));
       const t = Math.max(0, Math.min(1, 1 - top / distance));
       // A tangente orienta o avião na ponta do rastro.
-      const position = length * (0.36 + 0.64 * t);
+      const elapsed = Math.max(1, Math.min(40, time - last));
+      last = time;
+      smooth += (t - smooth) * (1 - Math.exp(-elapsed / 155));
+      if (Math.abs(t - smooth) < 0.0005) smooth = t;
+      else schedule();
+      const position = length * (0.36 + 0.64 * smooth);
       const point = route.getPointAtLength(position);
       const before = route.getPointAtLength(position - 5);
       const after = route.getPointAtLength(Math.min(length, position + 5));

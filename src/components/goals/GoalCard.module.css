@@ -1,0 +1,8 @@
+.icon {
+  --color-blue-100: light-dark(#dbeafe, #203c59);
+  --color-blue-800: light-dark(#193cb8, #a4ceff);
+  --color-orange-100: light-dark(#ffedd4, #462f22);
+  --color-orange-800: light-dark(#9f2d00, #ffc194);
+  --color-purple-100: light-dark(#f3e8ff, #382953);
+  --color-purple-800: light-dark(#6e11b0, #dbb6ff);
+}

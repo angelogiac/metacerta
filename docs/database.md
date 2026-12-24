@@ -76,7 +76,9 @@ Em `.env.local`, use `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHA
 
 O cliente de navegador compartilha cookies com o de servidor por meio de @supabase/ssr. No servidor crie um cliente por requisição. O proxy chama getClaims para validar ou renovar tokens existentes e propaga cookies e cabeçalhos de cache. Futuras páginas personalizadas devem ser dinâmicas e não compartilhar cache entre usuários.
 
-Ao enviar um formulário válido, o navegador aguarda `ensureVisitor()`. A função reaproveita a sessão local e compartilha chamadas simultâneas na mesma página. Sem sessão, solicita login anônimo. Abrir o painel não cria contas. A Server Action repete a validação, usa getClaims para verificar a identidade e envia apenas nome, categoria, valor em centavos e prazo. O banco define o proprietário.
+A interface direciona visitantes para `/conta`. O servidor verifica a identidade com `auth.getUser()` antes de consultas e ações financeiras e exige e-mail confirmado e `is_anonymous === false`. O nome em `user_metadata.full_name` serve somente para a saudação.
+
+A migração [de acesso financeiro permanente](../supabase/migrations/20261224000200_permanent_financial_accounts.sql) acrescenta condições restritivas às políticas de propriedade sem apagar contas ou dados. Revisar antes de aplicar. Até sua aplicação, a Data API pode aceitar sessões anônimas antigas. Após a vinculação, a sessão precisa ter o JWT renovado para refletir a mudança.
 
 Sem login, o papel anon não tem privilégios financeiros. Após login anônimo o usuário recebe um UUID e usa authenticated. O banco preenche user_id com auth.uid() do token e não concede escrita nessa coluna. RLS restringe linhas visíveis e alterações ao dono. A política de aportes verifica a propriedade da meta também na inserção. Os privilégios por coluna impedem transferir uma movimentação entre metas.
 
@@ -107,7 +109,7 @@ A RLS também oculta aportes sem meta visível. A contagem usa a sessão do prop
 1. Confira o projeto de destino e revise o SQL completo. Prefira um projeto de teste vazio. Se já houver tabelas homônimas, interrompa e compare o esquema.
 2. No SQL Editor, abra New query e execute cada arquivo de supabase/migrations em ordem de nome, uma vez por arquivo. Em caso de erro, confira a transação e use ROLLBACK se ainda estiver aberta. A execução manual não registra o histórico da CLI. Reconcilie o histórico antes de adotar db push.
 3. Em Table Editor, confira goals e transactions, as FKs e as políticas RLS. Em Data API, mantenha apenas os esquemas necessários expostos, sem metacerta_private.
-4. Em Authentication → Sign In / Providers, habilite Allow anonymous sign-ins e salve no ambiente de teste. Confira a configuração pelo teste de conexão.
+4. Em Authentication, habilite e-mail e confirmação. Não é necessário permitir novos logins anônimos.
 5. Na raiz, com Node 24 ou superior, execute o primeiro comando para leitura. Use o segundo somente no ambiente de teste já configurado.
 
 ```sh
@@ -115,7 +117,7 @@ node --env-file=.env.local tests/supabase.test.mjs
 node --env-file=.env.local tests/supabase.test.mjs --write
 ```
 
-O teste com escrita cria duas identidades fictícias com cookies separados, restaura a sessão e verifica operações permitidas e proibidas. Ele tenta remover as metas do primeiro usuário ao terminar. As contas anônimas permanecem no Auth. Confira em Authentication → Users e remova apenas as contas de teste identificadas com segurança no projeto isolado. Não use credenciais administrativas nos testes. Se CAPTCHA estiver ativo, o teste automatizado de escrita precisará de integração com o desafio.
+O teste de escrita exige duas contas permanentes confirmadas, exclusivas e vazias em base de teste. Configure localmente MC_TEST_EMAIL_A, MC_TEST_PASSWORD_A, MC_TEST_EMAIL_B e MC_TEST_PASSWORD_B. Não versione credenciais.
 
 Referências oficiais do Supabase sobre [SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client), [login anônimo](https://supabase.com/docs/guides/auth/auth-anonymous) e [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security).
 
@@ -140,7 +142,7 @@ npm run build
 git diff --check
 ```
 
-O teste com `--write` cria duas contas anônimas e limpa os registros financeiros de teste. As contas permanecem no Auth. O teste de histórico simula respostas da API para conferir paginação e falhas.
+O teste de histórico simula respostas da API para conferir paginação e falhas.
 
 Com `npm run dev`, abra uma meta vazia. Registre dois aportes no mesmo dia, um sem descrição, e outro com data anterior. Confira o saldo, o valor restante e a economia mensal antes de recarregar. Verifique a ordem após recarregar e navegue entre páginas ao ultrapassar dez registros. Repita em largura de celular e confira que outra sessão não vê a meta.
 
@@ -185,8 +187,37 @@ Se as tentativas de conversão terminarem sem confirmação, o servidor registra
 
 Os nomes públicos são Instagram, Google, WhatsApp, Direto e Outros. O painel não retorna UTMs livres, UUIDs nem valores financeiros. As funções usam nomes qualificados e caminho de pesquisa vazio. O esquema privado continua fora da API, com RLS e sem permissões diretas. Use apenas identificadores públicos de campanha. Os filtros não detectam toda informação pessoal possível.
 
-Um bot ainda pode iniciar visitas próprias, informar campanhas falsas e criar metas próprias. O vínculo não identifica pessoas. As cotas de analytics não restringem diretamente a API financeira ou o Auth. Verifique o limite de logins anônimos no Supabase Auth, mantenha inicialmente 30 por IP/hora e acompanhe respostas 429. Antes de ativar CAPTCHA, integre o token do desafio ao signInAnonymously e valide o fluxo completo. Ativar a exigência apenas no Supabase impede o cadastro atual. Referências: https://supabase.com/docs/guides/auth/auth-anonymous e https://vercel.com/docs/headers/request-headers#x-vercel-forwarded-for.
+Um bot ainda pode iniciar visitas próprias, informar campanhas falsas e criar metas próprias. O vínculo não identifica pessoas. As cotas de analytics não restringem diretamente a API financeira ou o Auth. O aplicativo não cria mais sessões anônimas. O acesso financeiro exige conta permanente, inclusive nas ações do servidor.
 
 ### Validação
 
 Execute `node --test tests/analytics.test.mjs tests/utm.test.mjs` para os testes isolados. O arquivo `tests/analytics-security.sql` exercita permissões, limites e agregações em uma transação revertida. Execute-o somente em PostgreSQL descartável vazio com os papéis e o esquema Auth disponíveis. Para a integração, use uma base descartável com as migrações aplicadas e não a base definitiva. Comece com o painel vazio. Abra cinco abas independentes sem vínculo entre elas, com e sem UTMs. Recarregue uma aba, crie duas metas nela e uma em outra. Confira os totais 5, 2, 3 e 40%. Verifique também a repetição de conversão, a recusa de uma meta de outra sessão autenticada e o bloqueio das tabelas privadas. Descarte o ambiente de teste ao terminar.
+
+## Evolução do produto
+
+A migração [20261224000100_goal_preferences.sql](../supabase/migrations/20261224000100_goal_preferences.sql) deve ser revisada e autorizada antes da execução manual no SQL Editor. A versão exige as migrações anteriores. Execute o arquivo completo uma vez. Ela inicializa metas existentes sem estrela, com prioridade média e ícone e cor da categoria. Não altera os valores financeiros ou donos. Mantém as políticas de RLS e amplia os privilégios de coluna do papel authenticated para os campos previstos.
+
+O histórico pode ser corrigido até a data atual em São Paulo, inclusive após a criação do aporte. Uma função de gatilho recusa datas futuras. A combinação de meta e request_id impede duas inserções do mesmo envio. Registros anteriores não recebem chave artificial. O esquema atualizado é obrigatório. A aplicação não repete a inserção sem a chave se houver falha. Não repita envios se houver dúvida sobre o resultado.
+
+Nos detalhes, a meta, o saldo e o histórico são consultados em paralelo, filtrados pelo mesmo UUID e sujeitos à RLS da mesma sessão. A página só exibe o histórico após confirmar o acesso à meta. O histórico pode falhar isoladamente sem que o saldo seja tratado como zero.
+
+Uma exclusão de meta apaga os respectivos aportes e a conversão por cascata, preservando visitas. Consequentemente, a quantidade de metas atribuídas pode cair. Se era a única conversão da visita, também cai a quantidade de visitas convertidas. Edições e exclusões de aportes não modificam o funil. Os gráficos refletem o estado corrigido, sem snapshots históricos.
+
+### Configurar códigos de e-mail
+
+**Validação de 24/12/2026.** Cadastro, reenvio de confirmação, recuperação, troca de senha e vinculação da conta anônima foram validados com o Supabase remoto. A vinculação preservou o UUID e os registros financeiros no Chrome e no Edge. Manter o modelo mínimo de Reset password com `{{ .Token }}` que entregou o código. A causa do envio anterior do modelo padrão com link não foi confirmada.
+
+**Limitações.** Um código inválido foi recusado. A expiração natural de um código válido após o prazo configurado ainda não foi testada. Para verificar, usar uma conta de teste, aguardar o prazo inteiro sem solicitar outro envio e confirmar que o código antigo é recusado sem criar sessão. O acesso em dois navegadores foi testado no mesmo computador. Faltam a verificação em outro dispositivo físico e a avaliação da capacidade do SMTP em volume de produção.
+
+1. Em Authentication, mantenha o provedor Email, a confirmação de e-mail habilitados. Para vincular e-mail com senha não é preciso ativar OAuth.
+2. Em Authentication → Email Templates, revise **Confirm signup**, **Change email address** e **Reset password**. Inclua em cada mensagem o código do Supabase com o trecho HTML abaixo. A interface de conta aceita código digitado na tela onde o envio foi solicitado. Use texto adequado para cada finalidade. Não envie códigos ao suporte.
+3. Para validar em outro dispositivo, abra uma sessão sem usuário em /conta, peça recuperação, informe o código recebido e escolha outra senha. Confira o mesmo UUID e as mesmas metas. Teste também uma conta distinta, endereço já utilizado, códigos expirados e saída. Use HTTPS fora de localhost. Respeite limites de envio e use um destinatário de teste permitido pelo provedor.
+4. Em uma base descartável vazia, rode as migrações e execute [product-security.sql](../tests/product-security.sql) e [analytics-security.sql](../tests/analytics-security.sql) separadamente. Os scripts assumem um ambiente de teste e fazem rollback. Não os execute no projeto de produção.
+
+```html
+<p>Digite este código na tela do MetaCerta:</p>
+<p><strong>{{ .Token }}</strong></p>
+<p>Se não foi você, ignore esta mensagem.</p>
+```
+
+O cliente usa signUp apenas sem sessão. Na sessão anônima, updateUser inicia a vinculação e verifyOtp confirma email_change antes da senha. Não há rotina de migração entre identidades. A senha é tratada diretamente pela biblioteca do Supabase Auth. O nome de exibição em user_metadata não concede permissões. Referências oficiais sobre [conversão anônima](https://supabase.com/docs/guides/auth/auth-anonymous/convert), [modelos de e-mail](https://supabase.com/docs/guides/auth/auth-email-templates) e [confirmação OTP](https://supabase.com/docs/reference/javascript/auth-verifyotp).

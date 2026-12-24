@@ -1,3 +1,1 @@
-export default function Loading() {
-  return <p role="status" className="rounded-panel bg-surface p-6 shadow-panel">Carregando suas metas…</p>;
-}
+export { FinancialLoading as default } from "../../components/ui/FinancialLoading";

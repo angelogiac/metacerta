@@ -1,71 +1,66 @@
+import { redirect } from "next/navigation";
+import { permanent, greeting } from "./session";
 import { cache } from "react";
 import { createClient } from "./server";
-import type { Goal } from "../goals";
 import { addContribution, calculateSavings } from "../savings";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { historyPage, readSnapshot } from "./transactions";
 
-async function readBalances(client: SupabaseClient, id?: string) {
-  const balances = new Map<string, bigint>();
-  let offset = 0;
-  // A RLS restringe o painel ao dono. Nos detalhes, restringimos também à meta.
-  while (true) {
-    let query = client.from("transactions")
-      .select("goal_id,amount_cents", { count: "exact" })
-      .order("id").range(offset, offset + 999);
-    if (id) query = query.eq("goal_id", id);
-    const { data, error, count } = await query;
-    if (error || count === null) throw new Error("Falha ao consultar aportes");
-    for (const { goal_id, amount_cents } of data) {
-      balances.set(goal_id, addContribution(balances.get(goal_id) ?? BigInt(0), amount_cents));
-    }
-    offset += data.length;
-    if (offset >= count) return balances;
-    if (!data.length) throw new Error("Consulta de aportes incompleta");
+const requestClient = cache(createClient);
+
+const session = cache(async () => {
+  try {
+    const client = await requestClient();
+    const { data, error } = await client.auth.getUser();
+    if (error && error.name !== "AuthSessionMissingError" && error.status !== 401 && error.status !== 403)
+      return "unavailable" as const;
+    const user = data.user;
+    if (!user || !permanent(user)) return null;
+    return { client, scope: user.id, welcome: greeting(user.user_metadata?.full_name) };
+  } catch {
+    return "unavailable" as const;
   }
-}
-
-export const authenticatedClient = cache(async () => {
-  const client = await createClient();
-  const { data, error } = await client.auth.getClaims();
-  if (error) throw error;
-  return data?.claims.sub ? client : null;
 });
 
-async function readGoalRows(client: SupabaseClient, id?: string) {
-  // O total do painel deve incluir também as metas além da primeira página.
-  const goals: Goal[] = [];
-  while (true) {
-    let query = client.from("goals")
-      .select("id,name,category,target_amount_cents,deadline", { count: "exact" })
-      .order("created_at", { ascending: false }).order("id")
-      .range(goals.length, goals.length + 999);
-    if (id) query = query.eq("id", id);
-    const { data, error, count } = await query.overrideTypes<Goal[], { merge: false }>();
-    if (error || count === null) return null;
-    goals.push(...data);
-    if (goals.length >= count) break;
-    if (!data.length) return null;
-  }
-  return goals;
+export async function authenticatedClient() {
+  const identity = await session();
+  return identity && identity !== "unavailable" ? identity.client : null;
 }
 
-export async function readGoals(id?: string) {
+export async function financialPage() {
+  const identity = await session();
+  if (!identity) redirect("/conta");
+  return identity === "unavailable" ? null : identity;
+}
+
+export async function readPortfolio(id?: string, page = 1) {
+  // Só antecipamos a leitura com JWT verificado e RLS. A resposta continua
+  // condicionada à validação remota da conta na mesma requisição.
+  const client = await requestClient();
+  const claims = await client.auth.getClaims().then(result => result.data?.claims).catch(() => null);
+  const pending = claims?.is_anonymous === false
+    ? readSnapshot(client, id, page).catch(() => null)
+    : null;
+  const identity = await financialPage();
+  if (!identity || (claims && claims.sub !== identity.scope)) return null;
   try {
-    const client = await authenticatedClient();
-    if (!client) return [];
-    // No painel as duas consultas usam a mesma sessão e filtros RLS independentes.
-    const [goals, panelBalances] = await Promise.all([
-      readGoalRows(client, id),
-      id ? null : readBalances(client),
-    ]);
-    if (!goals) return null;
-    if (!goals.length) return [];
-    const balances = panelBalances ?? await readBalances(client, id);
+    const rows = await (pending ?? readSnapshot(identity.client, id, page));
+    if (!rows) return null;
     const now = new Date();
-    return goals.map(goal => ({
-      ...goal,
-      savings: calculateSavings(goal, balances.get(goal.id), now),
-    }));
+    let result: ReturnType<typeof historyPage> = null;
+    const goals = rows.map(({ entries, totals, history, ...goal }) => {
+      if (id) result = historyPage(history, totals[0].count, page);
+      let saved = BigInt(0);
+      for (const { amount_cents } of entries) {
+        saved = addContribution(saved, amount_cents);
+      }
+      return { ...goal, savings: calculateSavings(goal, saved, now) };
+    });
+    return {
+      scope: identity.scope,
+      welcome: identity.welcome,
+      goals,
+      history: result,
+    };
   } catch {
     return null;
   }

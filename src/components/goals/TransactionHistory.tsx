@@ -1,43 +1,43 @@
+import { Manage } from "./Manage";
 import { QueryError } from "../ui/QueryError";
 import Link from "next/link";
 import { ArrowDownLeft } from "lucide-react";
 import { formatAmount } from "../../lib/goals";
-import { authenticatedClient } from "../../lib/supabase/goals";
-import { readTransactions } from "../../lib/supabase/transactions";
+import type { historyPage } from "../../lib/supabase/transactions";
 
-type Props = { goalId: string; pageParam?: string | string[] };
+type Props = { goalId: string; page: number; result: Awaited<ReturnType<typeof historyPage>> };
 
-export async function TransactionHistory({ goalId, pageParam }: Props) {
-  const page = typeof pageParam === "string" && /^[1-9]\d{0,8}$/.test(pageParam) ? Number(pageParam) : 1;
+export function TransactionHistory({ goalId, page, result }: Props) {
   const href = (n: number) => `/metas/${goalId}?pagina=${n}#historico`;
-  const client = await authenticatedClient();
-  const result = client ? await readTransactions(client, goalId, page).catch(() => null) : null;
   const link = "font-semibold text-action hover:underline";
 
   return (
     <section id="historico" aria-labelledby="history-title"
-      className="mt-5 scroll-mt-5 rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-6">
-      <h2 id="history-title" className="text-lg font-semibold tracking-tight">Histórico de movimentações</h2>
+      className="min-w-0 scroll-mt-5 rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-6">
+      <h2 id="history-title" className="text-lg font-semibold tracking-tight">Histórico de aportes</h2>
       {!result ? (
         <QueryError message="Não foi possível carregar o histórico." />
       ) : result.outOfRange ? (
         <Link className={link} href={href(1)}>Página indisponível. Voltar ao início do histórico</Link>
       ) : (
         <>
-          <p className="mt-1 text-sm text-muted">{result.count} {result.count === 1 ? "movimentação" : "movimentações"}</p>
+          <p className="mt-1 text-sm text-muted">{result.count} {result.count === 1 ? "aporte" : "aportes"}</p>
           {!result.count && (
             <p className="mt-4 text-sm">Nenhum aporte registrado ainda. Registre seu primeiro aporte para começar a acompanhar sua evolução.</p>
           )}
           <ul className="mt-3 divide-y divide-line">
             {result.items.map(item => (
               <li key={item.id} className="flex items-center gap-3 py-4 text-sm last:pb-0">
-                <ArrowDownLeft aria-hidden className="size-9 shrink-0 rounded-full bg-emerald-50 p-2 text-action" />
-                <div className="flex min-w-0 grow flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1 basis-32">
-                    <p className="font-semibold wrap-anywhere">{item.description?.trim() || "Aporte financeiro"}</p>
+                <ArrowDownLeft aria-hidden className="hidden size-9 shrink-0 sm:block rounded-full bg-emerald-50 p-2 text-action" />
+                <div className="grid min-w-0 grow grid-cols-[minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)] xl:grid-cols-[minmax(0,1fr)_minmax(0,auto)_auto]">
+                  <div className="min-w-0">
+                    <p className="font-semibold wrap-anywhere">{item.description?.trim() || "Aporte sem descrição"}</p>
                     <time className="text-muted" dateTime={item.occurred_on}>{item.occurred_on.split("-").reverse().join("/")}</time>
                   </div>
-                  <strong className="text-action tabular-nums wrap-anywhere">+ R$ {formatAmount(item.amount_cents)}</strong>
+                  <strong className="min-w-0 text-action tabular-nums wrap-anywhere max-sm:col-start-1">+ R$ {formatAmount(item.amount_cents)}</strong>
+                  <div className="mt-1 sm:max-xl:col-span-2 xl:mt-0">
+                    <Manage goalId={goalId} item={item} />
+                  </div>
                 </div>
               </li>
             ))}

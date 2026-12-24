@@ -1,3 +1,4 @@
+import { boundedFetch } from "./lib/supabase/session";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "./lib/supabase/config";
@@ -10,6 +11,7 @@ export async function proxy(request: NextRequest) {
   const { url, key } = supabaseConfig();
   let response = NextResponse.next({ request });
   const client = createServerClient(url, key, {
+    global: { fetch: boundedFetch },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(values, headers) {
