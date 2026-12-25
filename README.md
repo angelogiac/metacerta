@@ -1,113 +1,165 @@
 # MetaCerta
 
-A landing page é pública. Entre ou crie uma conta em `/conta`. Após confirmar o e-mail, abra `/dashboard` para criar e acompanhar metas.
+**Grandes objetivos começam com um plano.**
 
-## Organização e análise
+Aplicação web de planejamento financeiro pessoal, desenvolvida para o desafio técnico Full Stack Júnior da Simpla Invest. O MetaCerta transforma objetivos financeiros em metas com prazo, acompanha o dinheiro já guardado e simula como distribuir a economia mensal entre diferentes objetivos.
 
-O painel lê todas as páginas da sessão e calcula o resumo antes de aplicar os critérios de **Minhas metas**. A busca ignora caixa e acentos. Os filtros são cumulativos e a lista mostra 12 cartões por vez. O padrão combina favoritas, prioridade e criação mais recente. O seletor de prazo usa o calendário de São Paulo. As janelas de 30 e 90 dias incluem hoje e o dia limite. Os intervalos de valor usam reais com vírgula decimal e aceitam limites abertos. O percentual corresponde ao mostrado no cartão.
+**[Acesse a aplicação publicada](https://metacerta-pied.vercel.app/)** · [Documentação do banco](docs/database.md) · [Regras do planejador](docs/planejador.md)
 
-A ordenação e os filtros ficam no armazenamento local deste navegador por usuário. **Limpar tudo** restaura os padrões. O nome pesquisado não é salvo. Sem acesso ao armazenamento, os controles continuam disponíveis na página atual. O seletor no cabeçalho define tema claro, escuro ou do sistema para o navegador inteiro.
+## Funcionalidades
 
-A análise usa os aportes agrupados por data. O saldo inicial de uma janela inclui os aportes anteriores. O gráfico em degraus mostra o saldo observado, inclusive excedentes. A linha pontilhada usa uma divisão linear entre criação e prazo com o objetivo atual. Ela não representa rendimento, histórico de planos anteriores ou promessa de rentabilidade. O plano é omitido com aportes anteriores à criação ou sem período válido. Use o controle abaixo do gráfico com as setas para consultar datas. A distribuição por categoria usa o dinheiro acumulado.
+- **Conta:** cadastro, confirmação de e-mail por código, login, redefinição de senha e perfil.
+- **Metas:** criação, edição e exclusão, categorias, prioridades, favoritos, ícones e cores.
+- **Aportes:** registro, edição e exclusão de movimentações, histórico paginado e atualização automática dos saldos.
+- **Painel:** indicadores de economia, valor restante, progresso e economia mensal necessária; busca, filtros combinados e ordenação.
+- **Planejador inteligente:** simulação de aportes mensais e previsão de conclusão, comparada com o prazo de cada meta.
+- **Experiência:** landing page responsiva, temas claro e escuro, preferência do sistema, estados de carregamento, erro e vazio.
+- **Marketing e analytics:** captura de UTMs, visitas, conversões e taxa de conversão agregada por canal, em `/analytics`.
 
-O total restante soma a falta de cada meta, sem compensar com sobras de outras. As vencidas incompletas entram no restante e ficam fora do total mensal e dos próximos vencimentos.
+O sistema registra economias informadas pelo usuário. Não movimenta dinheiro, conecta contas bancárias nem promete rendimentos.
 
-## Conta e acesso financeiro
+## Diferencial: Planejador Inteligente
 
-A rota `/conta` usa o Supabase Auth. Para habilitar todas as operações, consulte [preparação do banco e dos e-mails](docs/database.md#evolução-do-produto). Somente contas permanentes confirmadas podem acessar as funções financeiras. Uma sessão anônima antiga pode vincular e-mail e definir a senha após a confirmação. A conta conserva seu identificador. Se o endereço já for de outra pessoa ou de outra conta sua, não há transferência automática. Sair de uma sessão temporária sem vinculá-la pode tornar seus dados inacessíveis.
+O usuário informa quanto consegue guardar por mês, seleciona as metas e escolhe como deseja distribuir o orçamento. Os resultados são atualizados ao interagir com os controles.
 
-## Registrar aporte
+| Estratégia | Como funciona |
+| --- | --- |
+| Equilibrada | Divide igualmente entre as metas selecionadas e pendentes. |
+| Prioridades primeiro | Distribui proporcionalmente aos pesos 3, 2 e 1 para prioridade alta, média e baixa. |
+| Prazos primeiro | Favorece as metas com menor prazo restante; o peso é inversamente proporcional aos meses restantes, com mínimo de um mês no denominador. |
 
-Antes de testar a gravação, aplique a [migração da data do aporte](docs/database.md#data-do-aporte). Abra uma meta, selecione **Registrar aporte**, informe quanto economizou, confira a data e confirme. A descrição é opcional. O registro não transfere dinheiro. Metas vencidas ou atingidas continuam aceitando aportes.
+Por exemplo, com R$ 15.000 disponíveis e uma meta de cada prioridade, a distribuição inicial será R$ 7.500, R$ 5.000 e R$ 2.500, desde que cada meta tenha saldo suficiente. Quando uma meta é concluída, a sobra é redistribuída, inclusive no mesmo mês. As parcelas dos meses seguintes podem mudar.
 
-Após a confirmação, confira o acumulado, o restante e a estimativa mensal nos detalhes e no painel. Se a conexão cair durante o envio, verifique o saldo antes de reenviar. O sistema não repete a gravação automaticamente.
+A simulação utiliza centavos inteiros, compara o mês estimado com o prazo original e não grava aportes reais. É um algoritmo determinístico, não uma integração com um modelo de IA. Veja [as regras e casos-limite do planejador](docs/planejador.md).
 
-## Economia mensal
+## Tecnologias
 
-O painel e os detalhes compartilham o cálculo de `src/lib/savings.ts`. É uma estimativa de planejamento sem juros ou rendimentos.
+| Camada | Tecnologia |
+| --- | --- |
+| Frontend | Next.js (App Router), React, TypeScript |
+| Estilização | Tailwind CSS, CSS Modules, Geist, Lucide React |
+| Backend | Next.js Server Components e Server Actions |
+| Banco | Supabase / PostgreSQL |
+| Autenticação | Supabase Auth, cookies de sessão com `@supabase/ssr` |
+| Testes e qualidade | Node.js Test Runner, ESLint, TypeScript |
+| Versionamento e publicação | Git, GitHub, Vercel |
 
-- O restante é o objetivo menos a soma dos aportes, com mínimo de zero. Sem aportes, o saldo começa em zero.
-- Contamos os meses de calendário do próximo mês até o vencimento, inclusive. De dezembro a fevereiro são duas oportunidades, janeiro e fevereiro. A referência é a data de São Paulo, com relógio substituível nos testes.
-- No mês atual há uma oportunidade imediata. Se vence hoje, todo o restante é necessário hoje. Após o prazo, a meta incompleta mostra a falta e o aviso de expiração, sem estimativa mensal.
-- Ao atingir ou superar o objetivo, a meta é concluída mesmo após o prazo. Restante e economia mensal passam a zero.
-- Dividimos os centavos restantes pelas oportunidades e arredondamos para cima. R$ 100,00 em três meses requerem R$ 33,34 mensais. O arredondamento pode deixar a última parcela menor.
+## Arquitetura
 
-Para executar os testes locais sem gravar dados, rode `node --test tests/goals.test.mjs tests/savings.test.mjs tests/contributions.test.mjs`. Consulte [a integração com o banco](docs/database.md) para os testes com sessão e gravação.
+```mermaid
+flowchart TD
+    U[Usuário] --> L[Landing page e interface React]
+    L --> A[Next.js: rotas e Server Actions]
+    A --> AU[Supabase Auth]
+    A --> DB[(PostgreSQL com RLS)]
+    DB --> A
+    A --> P[Planejador: simulação no navegador]
+    L --> M[Captura de UTMs]
+    M --> W[Escrita de analytics no servidor]
+    W --> DB
+    DB --> R[Painel de métricas agregadas]
+```
 
-## Execução local
+### Rotas principais
 
-Use o Node.js 24 LTS com npm. Confira a instalação com `node -v` e `npm -v`.
+| Rota | Finalidade |
+| --- | --- |
+| `/` | Apresentação pública |
+| `/conta` | Cadastro, login, perfil e recuperação de acesso |
+| `/dashboard` | Painel de metas |
+| `/metas/nova` | Cadastro de uma meta |
+| `/metas/[id]` | Detalhes e histórico de aportes |
+| `/planejador` | Simulação do orçamento mensal |
+| `/analytics` | Métricas públicas agregadas de visitas e conversões |
 
-Na pasta que contém o arquivo `package.json`, execute os comandos abaixo.
+As rotas financeiras exigem uma conta permanente confirmada. O visitante não precisa de uma conta para conhecer o produto.
+
+### Estrutura do repositório
+
+```text
+src/
+  app/          Rotas, páginas e ações de servidor
+  components/   Componentes reutilizáveis e formulários
+  lib/          Regras financeiras, planejador, analytics e integração Supabase
+  proxy.ts      Gestão de sessão na fronteira da aplicação
+supabase/
+  migrations/   Seis migrações SQL versionadas
+tests/          Testes de regras, integração e segurança
+docs/           Documentação técnica complementar
+```
+
+## Regras de negócio e decisões técnicas
+
+- **Dinheiro em centavos:** objetivos e aportes usam valores inteiros; somas e cálculos intermediários utilizam `BigInt`, evitando imprecisões monetárias de ponto flutuante.
+- **Economia mensal:** valor restante dividido pelas oportunidades mensais até o prazo, com arredondamento para cima. A meta concluída tem restante zero; uma meta vencida e incompleta não exibe estimativa mensal convencional.
+- **Dados persistentes:** o saldo é derivado dos aportes reais; previsões e progresso não são tratados como movimentações.
+- **Segurança:** a sessão autenticada e as políticas de segurança por linha (RLS) restringem o acesso de cada usuário às próprias metas e aportes. Chaves administrativas ficam no servidor, separadas das públicas.
+- **Analytics:** UTMs são capturadas na entrada da landing page; a conversão associa uma visita à criação de meta. Os indicadores contam sessões, não pessoas únicas. O painel público apresenta apenas métricas agregadas.
+- **Desempenho:** landing page estática, consultas financeiras sem recarregamentos redundantes, estados de carregamento e tratamento de falhas. A simulação ocorre no navegador, sem consultas remotas a cada interação.
+
+Para detalhes sobre relacionamentos, permissões, migrações e métricas, consulte [Banco de dados](docs/database.md).
+
+## Como executar localmente
+
+Pré-requisitos: Node.js 24 LTS, npm e um projeto Supabase.
 
 ```sh
+git clone https://github.com/angelogiac/metacerta.git
+cd metacerta
 npm ci
+```
+
+1. Copie o arquivo `.env.example` para `.env.local` e configure as variáveis abaixo.
+2. Em um projeto Supabase **novo**, revise e aplique as seis migrações de `supabase/migrations` em ordem. Não reaplique arquivos já executados. O build não altera o banco.
+3. Habilite autenticação por e-mail com confirmação, mantenha novos cadastros anônimos desativados e configure os templates com códigos OTP e um SMTP apropriado. Consulte [a preparação do banco e dos e-mails](docs/database.md).
+4. Inicie a aplicação:
+
+```sh
 npm run dev
 ```
 
-O primeiro comando instala as versões registradas no `package-lock.json`. O segundo inicia o servidor de desenvolvimento.
+Abra [localhost:3000](http://localhost:3000).
 
-Abra [localhost:3000](http://localhost:3000) ou o endereço indicado pelo terminal. Acesse o painel em `/dashboard`. Para encerrar o servidor, pressione Ctrl+C.
+### Variáveis de ambiente
 
-## Acesso pela rede local em desenvolvimento
-
-Use `http://localhost:3000` para autenticação local. Os IPs privados das interfaces da máquina são detectados ao iniciar o servidor de desenvolvimento. Reinicie após mudar de rede. Use `METACERTA_DEV_HOST` somente para um hostname adicional confiável. Não transmita credenciais por HTTP na rede.
-
-Mantenha o mesmo endereço durante o teste. O navegador separa os cookies de localhost e do IP, portanto cada um pode ter uma sessão diferente.
-
-## Supabase
-
-Em uma instalação nova, copie `.env.example` para `.env.local` e preencha a URL e a chave publicável antes de iniciar o Next.js. Preserve o arquivo local se já existir. Nunca coloque uma chave administrativa nessas variáveis.
-
-A [migração inicial](supabase/migrations/20261222000100_database_setup.sql) já foi aplicada manualmente pelo SQL Editor no projeto Supabase da MetaCerta. Não a reaplique nesse ambiente. Consulte o [modelo, as políticas e os resultados de integração](docs/database.md). O build não aplica migrações.
-
-No PowerShell, se a execução de `npm.ps1` estiver bloqueada, use `npm.cmd` no lugar de `npm`.
-
-## Estrutura
-
-O App Router do Next.js usa os arquivos em `src/app` para definir as rotas e o layout.
-
-- `page.tsx` renderiza a página inicial em `/`.
-- `layout.tsx` define o idioma, o título e a estrutura HTML compartilhada.
-- `globals.css` importa o Tailwind CSS para toda a aplicação.
-
-## Verificações
-
-| Comando | Função |
+| Nome | Finalidade |
 | --- | --- |
-| `npm run lint` | Analisa o código com ESLint. |
-| `npm run typecheck` | Gera os tipos das rotas e verifica o TypeScript sem emitir JavaScript. |
-| `npm run build` | Compila a aplicação para produção. |
-| `npm start` | Executa localmente a versão gerada pelo build. |
-| `node --test tests/goals.test.mjs` | Verifica a validação do cadastro sem acessar o Supabase. |
-| `node --env-file=.env.local tests/supabase.test.mjs` | Verifica o Auth e os bloqueios da Data API sem criar usuários. |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL pública do projeto Supabase |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chave pública para autenticação e consultas autorizadas |
+| `SUPABASE_SECRET_KEY` | Segredo exclusivo do servidor para escrita de analytics |
+| `ANALYTICS_HMAC_KEY` | Segredo independente para vincular e limitar operações de analytics |
+| `METACERTA_DEV_HOST` | Opcional: hostname confiável para desenvolvimento local |
 
-## Página inicial
+Use `.env.example` como referência. Nunca versione `.env.local` ou exponha as chaves secretas no navegador. Sem as duas variáveis de servidor, a escrita de analytics fica desativada. Para produção, configure as quatro primeiras no ambiente da Vercel e utilize HTTPS.
 
-A rota `/` apresenta o planejamento financeiro e leva diretamente ao cadastro em `/metas/nova`. Quem já tem metas pode acessar `/dashboard`. O Next.js gera a página estaticamente a partir de `src/app/page.tsx`, com título, descrição e Open Graph em português, sem depender de domínio de produção. O layout fornece o idioma pt-BR, a fonte Geist e o cabeçalho.
+## Qualidade e validação
 
-- `ExampleGoal` ilustra uma viagem com SVG local e a barra `ProgressBar`. Dos R$ 12.000 do objetivo, R$ 7.200 representam 60%. Faltam oito parcelas de R$ 600. O exemplo não lê nem grava dados.
-- `CreateGoalLink` concentra as chamadas principal e final. O cabeçalho mantém os atalhos compartilhados. Os links usam `prefetch={false}` para evitar antecipar a navegação. A captura da origem ocorre na entrada da página, independentemente do CTA.
-- A demonstração fica abaixo do texto em telas pequenas e ao lado a partir de 1024px. A lista de passos, os benefícios e o `Banner` final completam a página.
+```sh
+npm run lint
+npm run typecheck
+npm run build
+node --env-file=.env.local --test tests/*.test.mjs
+```
 
-Para testar, rode `npm run dev` e abra `http://localhost:3000/?utm_source=teste&utm_campaign=mc9` em uma janela privada. Confira o exemplo, use Tab para percorrer os links e Enter para abrir cada destino. Verifique o foco, a ausência de rolagem horizontal em 320, 390, 768, 1024 e 1440px e que a visita não cria uma conta no Supabase Auth. Para validar a versão otimizada, execute `npm run build` e depois `npm run start`.
+Resultados relatados para a versão funcional homologada no [PR #27](https://github.com/angelogiac/metacerta/pull/27): **90 testes aprovados**, incluindo 18 do planejador, nenhuma falha e um teste de integração de escrita remota mantido desativado. Lint, typecheck e build de produção aprovados. Os testes SQL de segurança foram executados em banco isolado.
 
-## Segurança de analytics
+O deploy de produção foi concluído e o autor validou manualmente cadastro, login, contas por e-mail, criação e edição, além do acesso pelo computador e celular. Esses testes não equivalem a uma auditoria de segurança completa.
 
-Aplique a [migração de segurança](supabase/migrations/20261223000100_secure_analytics.sql) apenas após revisão. Para ativar as gravações, configure no servidor `SUPABASE_SECRET_KEY` (chave secreta do Supabase) e `ANALYTICS_HMAC_KEY` (segredo independente gerado com pelo menos 32 bytes aleatórios, codificado em hexadecimal). Não reutilize a chave publicável nem use prefixo `NEXT_PUBLIC_`. Mantenha os segredos fora do Git e de logs. Sem a configuração completa, as gravações de analytics ficam indisponíveis. O cadastro financeiro e a leitura do painel continuam usando os clientes originais.
+Os testes que gravam dados devem ser executados exclusivamente em um ambiente descartável, com contas próprias de teste e autorização explícita. Veja [Banco de dados](docs/database.md).
 
-Consulte [limites, autorização e privacidade](docs/database.md#visitas-e-conversoes) antes de publicar.
+## Limites e próximos passos
 
-## Origem da campanha na aba
+Esta entrega é uma aplicação demonstrativa. Para utilização em escala, recomenda-se revisar a capacidade de envio do SMTP, proteção contra abuso, acessibilidade, monitoramento e rotinas de operação. As projeções não consideram juros ou inflação, e não representam garantia de conclusão.
 
-Ao montar em `/`, o componente `UtmCapture` lê a consulta da URL no navegador. A página permanece estática. A primeira entrada na landing page define a origem da aba, mesmo quando direta. Entrar diretamente no painel ou no cadastro não inicia a captura.
+## Demonstração sugerida
 
-A chave `metacerta:first-touch:v1` no `sessionStorage` guarda um objeto `FirstTouch` com `kind` igual a `campaign` ou `direct` e um objeto `utms`. A função `readFirstTouch` de `src/lib/utm.ts` revalida o registro para leitura posterior. A origem acompanha a visita descrita na [documentação de analytics](docs/database.md#visitas-e-conversoes).
+1. Acesse a landing page e crie ou entre em uma conta.
+2. Cadastre uma meta com objetivo e prazo.
+3. Registre um aporte e confira o progresso.
+4. Cadastre uma segunda meta e abra o Planejador Inteligente.
+5. Ajuste o orçamento mensal e alterne entre as três estratégias.
+6. Consulte `/analytics` para conhecer o diferencial de marketing e conversão.
 
-- Só são aceitos `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` e `utm_term`, em minúsculas. Basta um campo válido. Campos duplicados são descartados por inteiro, sem afetar os demais. Sem campos válidos, a origem é direta.
-- O valor decodificado admite até 256 unidades UTF-16 antes da normalização. Após normalizar Unicode e espaços, aceita até 100 caracteres, começando por letra ou número. Permite acentos, espaços, ponto, sublinhado, hífen, & e +. Use %2B para um sinal de mais literal. Valores fora do limite são descartados.
-- Use apenas identificadores públicos de campanha. O filtro rejeita formatos comuns de dados sensíveis, mas não consegue distinguir todo nome pessoal ou segredo de um rótulo válido. Nunca inclua dados pessoais ou credenciais em URLs.
-- A origem dura pela sessão da aba na mesma origem (protocolo, domínio e porta), inclusive após recargas e navegação. Não há prazo adicional. Fechar a aba normalmente encerra a sessão. A restauração do navegador pode recuperá-la. Abas independentes são isoladas. Duplicar a aba ou abrir outra com vínculo à original pode copiar o registro inicial. Depois, as cópias evoluem separadamente.
-- Sem JavaScript ou com armazenamento bloqueado, o site continua funcional sem garantia de atribuição. O cookie de segurança não substitui o armazenamento das UTMs.
+## Autor
 
-Execute `node --test tests/utm.test.mjs`. Para validar com `npm run dev`, abra `http://localhost:3000/?utm_source=instagram&utm_medium=social&utm_campaign=metas2027` em uma aba independente. Confira a chave em Application → Session Storage no DevTools. Navegue até o cadastro e o painel, recarregue e volte à página inicial com outra campanha. O registro deve permanecer igual. Em outra aba independente, abra a raiz sem parâmetros para conferir a origem direta.
+Angelo Giacomini — estudante de Engenharia de Software, projeto desenvolvido com apoio de ferramentas de IA para o desafio técnico da Simpla Invest.

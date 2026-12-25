@@ -68,7 +68,7 @@ A seção expansível e a Server Action usam validateContribution de src/lib/goa
 
 R$ 10,35 corresponde a 1035 centavos. Cada campo aceita de 1 a 9.007.199.254.740.991 centavos, o máximo inteiro seguro do tipo Number. Em `src/lib/supabase/goals.ts`, o servidor consulta `goal_id` e `amount_cents` de transactions em páginas ordenadas por id, sob a mesma sessão e RLS das metas. O painel agrupa os aportes por meta em memória. Nos detalhes, a consulta filtra pelo UUID solicitado. Falhas na leitura impedem a estimativa para evitar tratar um saldo desconhecido como zero.
 
-Cada aporte é convertido para BigInt antes da soma. A soma pode exceder o limite individual. Só o restante e a parcela, limitados pelo objetivo, voltam para Number. O servidor recalcula a [estimativa mensal](../README.md#economia-mensal) a cada leitura, sem gravar saldo ou parcela na meta.
+Cada aporte é convertido para BigInt antes da soma. A soma pode exceder o limite individual. Só o restante e a parcela, limitados pelo objetivo, voltam para Number. O servidor recalcula a [estimativa mensal](../README.md#regras-de-negócio-e-decisões-técnicas) a cada leitura, sem gravar saldo ou parcela na meta.
 
 ## Identidade e autorização
 
@@ -78,13 +78,13 @@ O cliente de navegador compartilha cookies com o de servidor por meio de @supaba
 
 A interface direciona visitantes para `/conta`. O servidor verifica a identidade com `auth.getUser()` antes de consultas e ações financeiras e exige e-mail confirmado e `is_anonymous === false`. O nome em `user_metadata.full_name` serve somente para a saudação.
 
-A migração [de acesso financeiro permanente](../supabase/migrations/20261224000200_permanent_financial_accounts.sql) acrescenta condições restritivas às políticas de propriedade sem apagar contas ou dados. Revisar antes de aplicar. Até sua aplicação, a Data API pode aceitar sessões anônimas antigas. Após a vinculação, a sessão precisa ter o JWT renovado para refletir a mudança.
+A migração [de acesso financeiro permanente](../supabase/migrations/20261224000200_permanent_financial_accounts.sql) acrescenta condições restritivas às políticas de propriedade sem apagar contas ou dados. No ambiente de produção da MetaCerta, a aplicação manual foi confirmada em 24/12/2026, com as duas políticas restritivas e as duas políticas de propriedade presentes. Novos logins anônimos foram desabilitados na configuração do Auth. Contas e metas antigas foram preservadas. Após uma eventual vinculação de identidade existente, a sessão precisa ter o JWT renovado para refletir a mudança.
 
 Sem login, o papel anon não tem privilégios financeiros. Após login anônimo o usuário recebe um UUID e usa authenticated. O banco preenche user_id com auth.uid() do token e não concede escrita nessa coluna. RLS restringe linhas visíveis e alterações ao dono. A política de aportes verifica a propriedade da meta também na inserção. Os privilégios por coluna impedem transferir uma movimentação entre metas.
 
 Mantenha metacerta_private fora dos esquemas expostos pela Data API. Visitas e conversões têm RLS sem políticas públicas e permissões revogadas. As operações de analytics passam por funções restritas.
 
-Perder cookies, trocar de dispositivo ou encerrar a sessão pode impedir a recuperação dos dados sem vincular uma identidade permanente. Antes de abrir ao público, integrar CAPTCHA ou Turnstile com envio do token no login, revisar limites de requisições, monitorar abuso e definir retenção e limpeza de contas inativas considerando as cascatas.
+Perder cookies, trocar de dispositivo ou encerrar uma sessão anônima antiga pode impedir a recuperação dos dados sem vincular uma identidade permanente. Para uso em escala, avaliar CAPTCHA ou Turnstile, limites de requisições, monitoramento de abuso e retenção de contas inativas, considerando as cascatas.
 
 ## Validação remota da Issue #3 em 22/12/2026
 
@@ -195,13 +195,13 @@ Execute `node --test tests/analytics.test.mjs tests/utm.test.mjs` para os testes
 
 ## Evolução do produto
 
-A migração [20261224000100_goal_preferences.sql](../supabase/migrations/20261224000100_goal_preferences.sql) deve ser revisada e autorizada antes da execução manual no SQL Editor. A versão exige as migrações anteriores. Execute o arquivo completo uma vez. Ela inicializa metas existentes sem estrela, com prioridade média e ícone e cor da categoria. Não altera os valores financeiros ou donos. Mantém as políticas de RLS e amplia os privilégios de coluna do papel authenticated para os campos previstos.
+A migração [20261224000100_goal_preferences.sql](../supabase/migrations/20261224000100_goal_preferences.sql) deve ser revisada e autorizada antes da execução manual no SQL Editor. A versão exige as migrações anteriores. No projeto atual, a migração já foi aplicada. Em um ambiente novo, execute o arquivo completo uma vez. Ela inicializa metas existentes sem estrela, com prioridade média e ícone e cor da categoria. Não altera os valores financeiros ou donos. Mantém as políticas de RLS e amplia os privilégios de coluna do papel authenticated para os campos previstos.
 
 O histórico pode ser corrigido até a data atual em São Paulo, inclusive após a criação do aporte. Uma função de gatilho recusa datas futuras. A combinação de meta e request_id impede duas inserções do mesmo envio. Registros anteriores não recebem chave artificial. O esquema atualizado é obrigatório. A aplicação não repete a inserção sem a chave se houver falha. Não repita envios se houver dúvida sobre o resultado.
 
 Nos detalhes, a meta, o saldo e o histórico são consultados em paralelo, filtrados pelo mesmo UUID e sujeitos à RLS da mesma sessão. A página só exibe o histórico após confirmar o acesso à meta. O histórico pode falhar isoladamente sem que o saldo seja tratado como zero.
 
-Uma exclusão de meta apaga os respectivos aportes e a conversão por cascata, preservando visitas. Consequentemente, a quantidade de metas atribuídas pode cair. Se era a única conversão da visita, também cai a quantidade de visitas convertidas. Edições e exclusões de aportes não modificam o funil. Os gráficos refletem o estado corrigido, sem snapshots históricos.
+Uma exclusão de meta apaga os respectivos aportes e a conversão por cascata, preservando visitas. Consequentemente, a quantidade de metas atribuídas pode cair. Se era a única conversão da visita, também cai a quantidade de visitas convertidas. Edições e exclusões de aportes não modificam o funil. Os indicadores financeiros refletem o estado corrigido, sem snapshots históricos.
 
 ### Configurar códigos de e-mail
 
